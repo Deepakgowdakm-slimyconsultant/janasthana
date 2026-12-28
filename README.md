@@ -7,6 +7,8 @@ research that go with it.
 **Play it:** https://deepakgowdakm-slimyconsultant.github.io/janasthana/ &mdash; or open
 `game/index.html` from a clone. Nothing to install, no build step, no account, no network.
 
+![The game running: the vanguard phase, Rama on the field, the three astras at the bottom](docs/screenshot.png)
+
 ## The fight this is based on
 
 Shurpanakha comes to the hermitage, is mutilated, and runs to her cousin Khara, who holds the
