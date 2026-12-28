@@ -149,6 +149,7 @@
     50% { opacity: 1; }
   }
 
+  body.hero-mode #titleScreen, body.hero-mode #titleBg, body.hero-mode #titleScrim, body.hero-mode #hud { display: none !important; }
   #hud {
     position: fixed;
     inset: 0;
@@ -401,7 +402,7 @@
     word-break: break-word;
   }
 </style>
-<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.168.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.168.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.168.0/examples/jsm/"}}</script>
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -470,6 +471,10 @@
 
 <script type="module">
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 (function () {
   'use strict';
@@ -575,6 +580,96 @@ import * as THREE from 'three';
   let ramaIdleTime = 0;
 
   // Exposed API (nothing else on window)
+  // ---------- hero frame: a fixed tableau, framed like a game still ----------
+  function hero() {
+    if (!api.ready) return false;
+    mode = 'hero';
+    document.body.classList.add('hero-mode');
+    titleScreen.classList.add('hidden');
+    loadingScreen.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+    hudEl.classList.remove('hidden');
+
+    // Rama at the centre: bow arm out, string drawn to the cheek, arrow nocked.
+    ramaPos.x = 0; ramaPos.z = 0;
+    ramaGroup.position.set(0, 0, 0);
+    ramaGroup.rotation.y = 0.34;
+    ramaTorsoGroup.position.y = 0.92;
+    ramaTorsoGroup.rotation.y = -0.10;
+    ramaTorsoGroup.rotation.z = 0.04;
+    ramaLeftLeg.rotation.x = -0.16;
+    ramaRightLeg.rotation.x = 0.20;
+    ramaLeftShin.rotation.x = 0.14;
+    ramaRightShin.rotation.x = -0.08;
+    ramaLeftArm.rotation.order = 'YXZ';
+    ramaLeftArm.rotation.set(1.78, -0.43, 0);
+    ramaElbowL.rotation.set(0.06, 0, 0);
+    ramaRightArm.rotation.order = 'YXZ';
+    ramaRightArm.rotation.set(-0.55, -1.05, 0.30);
+    ramaElbowR.rotation.set(-2.05, 0, 0);
+    if (ramaBowSmall) ramaBowSmall.visible = false;
+    if (heroRig) heroRig.visible = true;
+
+    // The horde: a ring around him, so every camera angle has creatures in depth.
+    const spots = [];
+    const NSPOT = 10;
+    for (let i = 0; i < NSPOT; i++) {
+      const a = (i / NSPOT) * Math.PI * 2 + 0.35;
+      const r = 5.6 + (i % 3) * 1.9 + (i % 2) * 0.8;
+      spots.push({
+        x: Math.cos(a) * r,
+        z: Math.sin(a) * r,
+        ry: Math.atan2(-Math.cos(a), -Math.sin(a)),
+        swing: 0.3 + (i % 4) * 0.22
+      });
+    }
+    for (let i = 0; i < enemyPool.length; i++) {
+      const e = enemyPool[i];
+      if (i < spots.length) {
+        const sp = spots[i];
+        e.active = true; e.dying = false; e.deathTimer = 0;
+        e.x = sp.x; e.z = sp.z;
+        e.root.visible = true;
+        e.root.position.set(sp.x, 0, sp.z);
+        e.root.rotation.y = sp.ry;
+        e.bodyPivot.rotation.set(0, 0, 0);
+        e.bodyPivot.position.y = 0;
+        e.leftLeg.rotation.x = -0.35 + (i % 3) * 0.12;
+        e.rightLeg.rotation.x = 0.30 - (i % 3) * 0.09;
+        e.leftArm.rotation.x = -0.9 + sp.swing * 0.3;
+        e.rightArmPivot.rotation.x = -1.1 * sp.swing - 0.2;
+        e.torsoGroup.position.y = 1.08;
+        setEnemyMaterials(e, false);
+      } else {
+        e.active = false;
+        e.root.visible = false;
+      }
+    }
+    aliveCount = spots.length;
+
+    camera.fov = 40;
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    ramaTorch.position.set(-1.4, 3.2, 3.0);
+    return true;
+  }
+
+  // Orbit the fixed tableau: angle in radians, a slow drift and breathing on top.
+  function heroOrbit(angle, t) {
+    if (!api.ready) return false;
+    if (mode !== 'hero') hero();
+    const a = angle + Math.PI;
+    const R = 3.35 + Math.sin(angle * 0.5) * 0.22;
+    const y = 1.28 + Math.sin(angle * 0.5 + 1.1) * 0.10;
+    camera.position.set(Math.sin(a) * R, y, Math.cos(a) * R);
+    camTarget.set(0, 1.02, 0);
+    camera.lookAt(camTarget);
+    ramaTorsoGroup.position.y = 0.92 + Math.sin((t || 0) * 2.2) * 0.010;
+    ramaTorch.position.set(Math.sin(angle) * 2.4, 3.0, Math.cos(angle) * 2.4);
+    return true;
+  }
+
   const api = {
     ready: false,
     start() {
@@ -583,6 +678,8 @@ import * as THREE from 'three';
         beginPlay();
       }
     },
+    hero,
+    heroOrbit,
     state() {
       return {
         mode,
@@ -773,8 +870,10 @@ import * as THREE from 'three';
   // Main Three.js setup inside try/catch
   let renderer, scene, camera, agniLight, ramaTorch;
   let backdropMat;
+  let composer = null, bloomPass = null, gradeShader = null;
   let groundTexRef = null;
   let ramaGroup, ramaTorsoGroup, ramaLeftLeg, ramaLeftShin, ramaRightLeg, ramaRightShin, ramaLeftArm, ramaRightArm, ramaShadow;
+  let ramaElbowL, ramaElbowR, ramaBowSmall, heroRig = null;
   let agniRingMesh, agniRingMat, agniGlowMesh, agniGlowMat;
 
   const arrowPool = [];
@@ -793,23 +892,71 @@ import * as THREE from 'three';
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.32;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.shadowMap.enabled = false;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    // A cheap procedural environment: warm sky above, dark forest below, one sun blob.
+    // Without it, metal reads as flat black; with it, iron and gold respond to the light.
+    let envTexture = null;
+    (function buildEnvironment() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 0, 128);
+      grad.addColorStop(0, '#3a3226');
+      grad.addColorStop(0.42, '#8a6b3f');
+      grad.addColorStop(0.52, '#4b4a34');
+      grad.addColorStop(1, '#14180f');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 256, 128);
+      const sun = g.createRadialGradient(74, 40, 2, 74, 40, 34);
+      sun.addColorStop(0, 'rgba(255,236,196,1)');
+      sun.addColorStop(1, 'rgba(255,210,140,0)');
+      g.fillStyle = sun;
+      g.fillRect(0, 0, 256, 128);
+      const tex = new THREE.CanvasTexture(c);
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      envTexture = pmrem.fromEquirectangular(tex).texture;
+      tex.dispose();
+      pmrem.dispose();
+    })();
 
     scene = new THREE.Scene();
+    scene.environment = envTexture;
+    scene.environmentIntensity = 0.55;
     scene.background = new THREE.Color(0x0e140f);
-    scene.fog = new THREE.FogExp2(0x1e2719, 0.0062);
+    scene.fog = new THREE.FogExp2(0x25301f, 0.0125);
 
     camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.3, 300);
     camera.position.set(2.2, 5.1, 8.7);
     camera.lookAt(camTarget);
 
     // Lighting
-    const hemi = new THREE.HemisphereLight(0x53664f, 0x2a2118, 1.9);
+    const hemi = new THREE.HemisphereLight(0x5a7392, 0x3a3022, 1.75);
     scene.add(hemi);
 
-    const dir = new THREE.DirectionalLight(PAL.dirLight, 2.4);
-    dir.position.set(-24, 40, 18);
+    // Key: low warm sun through the canopy, and the only shadow caster.
+    const dir = new THREE.DirectionalLight(0xffd2a1, 3.4);
+    dir.position.set(-16, 22, 12);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(1024, 1024);
+    dir.shadow.camera.left = -18;
+    dir.shadow.camera.right = 18;
+    dir.shadow.camera.top = 18;
+    dir.shadow.camera.bottom = -18;
+    dir.shadow.camera.near = 1;
+    dir.shadow.camera.far = 60;
+    dir.shadow.bias = -0.0012;
+    dir.shadow.normalBias = 0.02;
     scene.add(dir);
+    scene.add(dir.target);
+
+    // Cool rim from behind: separates the figures from the dark forest.
+    const rim = new THREE.DirectionalLight(0x9ec8ff, 1.9);
+    rim.position.set(6, 9, -26);
+    scene.add(rim);
 
     // A warm light that travels with Rama so the player reads against the dark field.
     ramaTorch = new THREE.PointLight(0xffc07a, 7.0, 24, 1.4);
@@ -817,6 +964,14 @@ import * as THREE from 'three';
     scene.add(ramaTorch);
 
     // Pre-added dynamic light for AGNI burst (zero runtime shader compile)
+    // a warm counter-light on the other side: the camera orbits, so the figure keeps an edge
+    const rimWarm = new THREE.DirectionalLight(0xffb070, 1.25);
+    rimWarm.position.set(6, 3.2, -9);
+    scene.add(rimWarm);
+    const fill = new THREE.DirectionalLight(0x6b7fa8, 0.55);
+    fill.position.set(-7, 2.4, -5);
+    scene.add(fill);
+
     agniLight = new THREE.PointLight(0xff7a2a, 0, 22, 1.6);
     agniLight.position.set(0, 2.0, 0);
     scene.add(agniLight);
@@ -850,7 +1005,34 @@ import * as THREE from 'three';
       metalness: 0.02
     });
     const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.receiveShadow = true;
     scene.add(ground);
+
+    // Post: a little bloom for embers and gold, then a grade with vignette and grain.
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.62, 0.7, 0.68);
+    composer.addPass(bloomPass);
+    const gradePass = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.9 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: [
+        'uniform sampler2D tDiffuse; uniform float uTime; uniform float uVig; varying vec2 vUv;',
+        'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
+        'void main(){',
+        '  vec3 c = texture2D(tDiffuse, vUv).rgb;',
+        '  float d = distance(vUv, vec2(0.5, 0.52));',
+        '  c *= mix(1.0, smoothstep(0.95, 0.22, d), uVig * 0.34);',
+        '  c = pow(c, vec3(0.88));',
+        '  c += vec3(0.012, 0.008, 0.003);',
+        '  float g = hash(vUv * 1024.0 + uTime) - 0.5;',
+        '  c += g * 0.022;',
+        '  gl_FragColor = vec4(c, 1.0);',
+        '}'
+      ].join('\n')
+    });
+    composer.addPass(gradePass);
+    gradeShader = gradePass;
 
     // Backdrop: open-ended cylinder radius 130, height 80, rendered from inside
     // Seam at theta = 0 (+Z, behind start position)
@@ -861,8 +1043,8 @@ import * as THREE from 'three';
     const skyC = new THREE.Color(0x0b100b);
     for (let i = 0; i < bPos.count; i++) {
       const by = bPos.getY(i); // -40 to +40 (cylinder placed at y=28 -> world -12 to +68)
-      if (by < -16) {
-        const k = Math.max(0, Math.min(1, (by + 40) / 24));
+      if (by < 4) {
+        const k = Math.max(0, Math.min(1, (by + 32) / 34));
         bColors[i * 3] = fogC.r * (1 - k) + 0.85 * k;
         bColors[i * 3 + 1] = fogC.g * (1 - k) + 0.88 * k;
         bColors[i * 3 + 2] = fogC.b * (1 - k) + 0.85 * k;
@@ -896,6 +1078,7 @@ import * as THREE from 'three';
 
     // Build Rama (~1.8m tall)
     buildRama(shadowGeo, shadowTex);
+    ramaGroup.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
 
     // Build pooled enemies (45 slots)
     buildEnemyPool(shadowGeo, shadowTex);
@@ -1088,6 +1271,41 @@ import * as THREE from 'three';
       debrisGroup.add(tree);
     }
 
+    // A real forest ring: instanced trunks and crowns in three bands of depth, all the way round.
+    const ringTrunkGeo = new THREE.CylinderGeometry(0.16, 0.5, 1, 7);
+    ringTrunkGeo.translate(0, 0.5, 0);
+    const ringCrownGeo = new THREE.IcosahedronGeometry(1, 1);
+    const NTREE = 190;
+    const trunkIM = new THREE.InstancedMesh(ringTrunkGeo, trunkMat, NTREE);
+    const crownIM = new THREE.InstancedMesh(ringCrownGeo, leafMat, NTREE * 3);
+    const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), sc3 = new THREE.Vector3();
+    let ci = 0;
+    for (let i = 0; i < NTREE; i++) {
+      const band = i / NTREE;
+      const radius = 14 + band * 46 + rng() * 5;
+      const ang = rng() * Math.PI * 2;
+      const h = 9 + rng() * 8;
+      const x = Math.cos(ang) * radius, z = Math.sin(ang) * radius;
+      q4.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28);
+      m4.compose(v3.set(x, 0, z), q4, sc3.set(0.8 + rng() * 0.6, h, 0.8 + rng() * 0.6));
+      trunkIM.setMatrixAt(i, m4);
+      for (let c = 0; c < 3; c++) {
+        const cr = (1.9 + rng() * 1.5) * (h / 11);
+        m4.compose(
+          v3.set(x + (rng() - 0.5) * 3.4, h * (0.72 + c * 0.11) + rng() * 0.7, z + (rng() - 0.5) * 3.4),
+          q4.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
+          sc3.set(cr * 1.5, cr * 0.62, cr * 1.4)
+        );
+        crownIM.setMatrixAt(ci++, m4);
+      }
+    }
+    trunkIM.instanceMatrix.needsUpdate = true;
+    crownIM.instanceMatrix.needsUpdate = true;
+    trunkIM.castShadow = true;
+    crownIM.castShadow = false;
+    debrisGroup.add(trunkIM);
+    debrisGroup.add(crownIM);
+
     // Rocks scattered around
     const rockGeo = new THREE.DodecahedronGeometry(0.65, 0);
     for (let i = 0; i < 12; i++) {
@@ -1103,278 +1321,451 @@ import * as THREE from 'three';
     }
   }
 
+  // ---------- Rama, modelled rather than assembled ----------
+  // Stylised-real: segmented limbs with real taper, a face with brow, nose and jaw,
+  // matted locks in place of hair, bark cloth with folds, a recurve bow.
   function buildRama(shadowGeo, shadowTex) {
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0x8a5c3e, roughness: 0.58, metalness: 0.0 });
+    const clothMat = new THREE.MeshStandardMaterial({ color: 0xa87c45, roughness: 0.96, metalness: 0.0 });
+    const clothDarkMat = new THREE.MeshStandardMaterial({ color: 0x8b6538, roughness: 0.97 });
+    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.82 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x1d1510, roughness: 0.88 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xb98a3c, roughness: 0.32, metalness: 0.85 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x4a2318, roughness: 0.55, metalness: 0.1 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x14100c, roughness: 0.3 });
+
     ramaGroup = new THREE.Group();
+    ramaGroup.position.set(0, 0, 0);
     scene.add(ramaGroup);
 
-    // Fake ground shadow
-    const rShadowMat = new THREE.MeshBasicMaterial({
-      map: shadowTex,
-      transparent: true,
-      opacity: 0.65,
-      depthWrite: false
-    });
-    ramaShadow = new THREE.Mesh(shadowGeo, rShadowMat);
+    ramaShadow = new THREE.Mesh(shadowGeo, new THREE.MeshBasicMaterial({
+      map: shadowTex, transparent: true, opacity: 0.6, depthWrite: false
+    }));
     ramaShadow.scale.set(1.5, 1, 1.5);
-    ramaShadow.position.y = 0.03;
+    ramaShadow.position.y = 0.02;
     ramaGroup.add(ramaShadow);
 
-    const skinMat = new THREE.MeshStandardMaterial({ color: PAL.ramaSkin, roughness: 0.72 });
-    const dhotiMat = new THREE.MeshStandardMaterial({ color: PAL.ramaDhoti, roughness: 0.88 });
-    const sashMat = new THREE.MeshStandardMaterial({ color: PAL.ramaSash, roughness: 0.9 });
-    const lockMat = new THREE.MeshStandardMaterial({ color: PAL.ramaLocks, roughness: 0.92 });
-    const bracerMat = new THREE.MeshStandardMaterial({ color: PAL.ramaBracer, roughness: 0.75 });
-    const bowMat = new THREE.MeshStandardMaterial({ color: PAL.bowWood, roughness: 0.58 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: PAL.gold, roughness: 0.35, metalness: 0.75 });
+    function capsule(r, len, mat) {
+      const g = new THREE.CapsuleGeometry(r, len, 4, 10);
+      g.translate(0, -len / 2 - r, 0);
+      return new THREE.Mesh(g, mat);
+    }
 
-    // Hips + dhoti
-    const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.16, 12), dhotiMat);
-    hips.position.y = 0.88;
-    ramaGroup.add(hips);
+    // ---- legs: hip pivot -> thigh -> knee pivot -> calf -> foot
+    function buildLeg(side) {
+      const hip = new THREE.Group();
+      hip.position.set(0.095 * side, 0.92, 0);
+      const thigh = capsule(0.072, 0.30, skinMat);
+      hip.add(thigh);
+      const knee = new THREE.Group();
+      knee.position.set(0, -0.42, 0);
+      const calf = capsule(0.058, 0.28, skinMat);
+      knee.add(calf);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.20), skinMat);
+      foot.position.set(0, -0.40, 0.05);
+      knee.add(foot);
+      hip.add(knee);
+      ramaGroup.add(hip);
+      return { hip, knee };
+    }
+    const legL = buildLeg(-1);
+    const legR = buildLeg(1);
+    ramaLeftLeg = legL.hip; ramaLeftShin = legL.knee;
+    ramaRightLeg = legR.hip; ramaRightShin = legR.knee;
 
-    const dhoti = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.25, 0.42, 12), dhotiMat);
-    dhoti.position.y = 0.72;
-    ramaGroup.add(dhoti);
-
-    // Legs (upper + lower cylinder each)
-    const thighGeo = new THREE.CylinderGeometry(0.075, 0.062, 0.44, 8);
-    thighGeo.translate(0, -0.22, 0);
-    const shinGeo = new THREE.CylinderGeometry(0.058, 0.044, 0.44, 8);
-    shinGeo.translate(0, -0.22, 0);
-
-    ramaLeftLeg = new THREE.Group();
-    ramaLeftLeg.position.set(-0.095, 0.86, 0);
-    ramaLeftLeg.add(new THREE.Mesh(thighGeo, skinMat));
-    ramaLeftShin = new THREE.Group();
-    ramaLeftShin.position.set(0, -0.43, 0);
-    ramaLeftShin.add(new THREE.Mesh(shinGeo, skinMat));
-    ramaLeftLeg.add(ramaLeftShin);
-    ramaGroup.add(ramaLeftLeg);
-
-    ramaRightLeg = new THREE.Group();
-    ramaRightLeg.position.set(0.095, 0.86, 0);
-    ramaRightLeg.add(new THREE.Mesh(thighGeo, skinMat));
-    ramaRightShin = new THREE.Group();
-    ramaRightShin.position.set(0, -0.43, 0);
-    ramaRightShin.add(new THREE.Mesh(shinGeo, skinMat));
-    ramaRightLeg.add(ramaRightShin);
-    ramaGroup.add(ramaRightLeg);
-
-    // Torso group (bobs with walk/breath)
+    // ---- torso
     ramaTorsoGroup = new THREE.Group();
     ramaTorsoGroup.position.y = 0.92;
     ramaGroup.add(ramaTorsoGroup);
 
-    // Torso (tapered cylinder)
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.145, 0.48, 12), skinMat);
-    torso.position.y = 0.24;
-    ramaTorsoGroup.add(torso);
+    const pelvis = new THREE.Mesh(new THREE.CapsuleGeometry(0.125, 0.10, 4, 12), skinMat);
+    pelvis.position.y = 0.04;
+    ramaTorsoGroup.add(pelvis);
 
-    // Bark sash (thin box rotated across chest)
-    const sash = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.56, 0.34), sashMat);
-    sash.position.set(0, 0.25, 0);
-    sash.rotation.z = -0.68;
-    ramaTorsoGroup.add(sash);
+    const abdomen = new THREE.Mesh(new THREE.CapsuleGeometry(0.118, 0.14, 4, 12), skinMat);
+    abdomen.position.y = 0.18;
+    ramaTorsoGroup.add(abdomen);
 
-    // Neck
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.068, 0.12, 8), skinMat);
-    neck.position.y = 0.52;
+    const chestGeo = new THREE.SphereGeometry(0.155, 16, 12);
+    chestGeo.scale(1.30, 1.12, 0.86);
+    const chest = new THREE.Mesh(chestGeo, skinMat);
+    chest.position.set(0, 0.40, 0.005);
+    ramaTorsoGroup.add(chest);
+
+    // pectorals and collarbones give the chest a readable form
+    for (const s of [-1, 1]) {
+      const pec = new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 10), skinMat);
+      pec.scale.set(1.05, 0.78, 0.62);
+      pec.position.set(0.075 * s, 0.42, 0.085);
+      ramaTorsoGroup.add(pec);
+      const clav = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.11, 3, 8), skinMat);
+      clav.rotation.z = Math.PI / 2;
+      clav.position.set(0.10 * s, 0.50, 0.05);
+      ramaTorsoGroup.add(clav);
+    }
+
+    // neck and head
+    const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.07, 3, 10), skinMat);
+    neck.position.y = 0.55;
     ramaTorsoGroup.add(neck);
 
-    // Head (sphere) -> top around 1.72m
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 12), skinMat);
-    head.position.y = 0.67;
+    const headGeo = new THREE.SphereGeometry(0.105, 18, 14);
+    headGeo.scale(0.94, 1.10, 0.98);
+    const head = new THREE.Mesh(headGeo, skinMat);
+    head.position.set(0, 0.665, 0.008);
     ramaTorsoGroup.add(head);
 
-    // Matted locks (jata: sphere crown + small cylinders falling behind head) -> ~1.83m total
-    const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.138, 12, 10), lockMat);
-    hairCap.position.set(0, 0.695, 0.015);
-    ramaTorsoGroup.add(hairCap);
+    const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), skinMat);
+    jaw.scale.set(0.86, 0.62, 0.9);
+    jaw.position.set(0, 0.615, 0.035);
+    ramaTorsoGroup.add(jaw);
 
-    const jatabun = new THREE.Mesh(new THREE.SphereGeometry(0.088, 10, 8), lockMat);
-    jatabun.position.set(0, 0.815, 0.03);
-    ramaTorsoGroup.add(jatabun);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.022, 0.045), skinMat);
+    brow.position.set(0, 0.700, 0.082);
+    ramaTorsoGroup.add(brow);
 
-    const lockGeo = new THREE.CylinderGeometry(0.022, 0.015, 0.26, 6);
-    for (let i = -2; i <= 2; i++) {
-      const lock = new THREE.Mesh(lockGeo, lockMat);
-      lock.position.set(i * 0.042, 0.60, 0.125 - Math.abs(i) * 0.012);
-      lock.rotation.x = 0.22;
-      lock.rotation.z = -i * 0.08;
-      ramaTorsoGroup.add(lock);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.062, 4), skinMat);
+    nose.rotation.x = Math.PI * 0.52;
+    nose.position.set(0, 0.663, 0.104);
+    ramaTorsoGroup.add(nose);
+
+    for (const s of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0145, 8, 6), eyeMat);
+      eye.position.set(0.040 * s, 0.678, 0.090);
+      ramaTorsoGroup.add(eye);
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.020, 8, 6), skinMat);
+      ear.scale.set(0.5, 1.0, 0.8);
+      ear.position.set(0.098 * s, 0.663, 0.0);
+      ramaTorsoGroup.add(ear);
     }
 
-    // Quiver on back (+Z)
-    const quiverGroup = new THREE.Group();
-    quiverGroup.position.set(0.04, 0.30, 0.175);
-    quiverGroup.rotation.z = -0.35;
-    quiverGroup.rotation.x = 0.12;
-    const quiverCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.48, 8), bracerMat);
-    quiverGroup.add(quiverCyl);
-    const qArrowGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.22, 5);
-    for (let a = 0; a < 4; a++) {
-      const qa = new THREE.Mesh(qArrowGeo, dhotiMat);
-      const ang = (a / 4) * Math.PI * 2;
-      qa.position.set(Math.cos(ang) * 0.02, 0.29, Math.sin(ang) * 0.02);
-      quiverGroup.add(qa);
+    // matted locks: a cap plus strands falling to the shoulders, and a knot on top
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.108, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+    cap.position.set(0, 0.672, 0.0);
+    ramaTorsoGroup.add(cap);
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), hairMat);
+    knot.scale.set(1.0, 0.85, 1.0);
+    knot.position.set(0, 0.775, -0.01);
+    ramaTorsoGroup.add(knot);
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const len = 0.20 + (i % 3) * 0.045;
+      const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.012, len, 5), hairMat);
+      strand.position.set(Math.sin(a) * 0.095, 0.70 - len * 0.42, Math.cos(a) * 0.085 - 0.02);
+      strand.rotation.set(Math.cos(a) * 0.22, a, Math.sin(a) * 0.22);
+      ramaTorsoGroup.add(strand);
     }
-    ramaTorsoGroup.add(quiverGroup);
 
-    // Arms (upper + lower)
-    const upperArmGeo = new THREE.CylinderGeometry(0.052, 0.045, 0.28, 8);
-    upperArmGeo.translate(0, -0.14, 0);
-    const lowerArmGeo = new THREE.CylinderGeometry(0.044, 0.036, 0.26, 8);
-    lowerArmGeo.translate(0, -0.13, 0);
+    // bark-cloth dhoti: a flared skirt with vertical folds
+    const dhotiGeo = new THREE.CylinderGeometry(0.155, 0.265, 0.52, 20, 3, true);
+    const dp = dhotiGeo.attributes.position;
+    for (let i = 0; i < dp.count; i++) {
+      const x = dp.getX(i), y = dp.getY(i), z = dp.getZ(i);
+      const ang = Math.atan2(z, x);
+      const fold = 1 + Math.sin(ang * 9) * 0.035;
+      dp.setX(i, x * fold);
+      dp.setZ(i, z * fold);
+    }
+    dhotiGeo.computeVertexNormals();
+    const dhoti = new THREE.Mesh(dhotiGeo, clothMat);
+    dhoti.position.y = -0.16;
+    ramaTorsoGroup.add(dhoti);
 
-    // Left arm (-X) holds the bow
-    ramaLeftArm = new THREE.Group();
-    ramaLeftArm.position.set(-0.23, 0.43, 0);
-    ramaLeftArm.add(new THREE.Mesh(upperArmGeo, skinMat));
-    const leftForearm = new THREE.Group();
-    leftForearm.position.set(0, -0.27, 0);
-    leftForearm.rotation.x = -0.55;
-    leftForearm.add(new THREE.Mesh(lowerArmGeo, skinMat));
-    // Leather bracer ring on left forearm
-    const bracer = new THREE.Mesh(new THREE.CylinderGeometry(0.049, 0.044, 0.13, 8), bracerMat);
-    bracer.position.y = -0.14;
-    leftForearm.add(bracer);
+    const hem = new THREE.Mesh(new THREE.TorusGeometry(0.262, 0.016, 6, 24), clothDarkMat);
+    hem.rotation.x = Math.PI / 2;
+    hem.position.y = -0.42;
+    ramaTorsoGroup.add(hem);
 
-    // Bow in left hand: torus arc 120 deg, radius 0.55, 3 gold bands, string
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.020, 6, 22), leatherMat);
+    belt.rotation.x = Math.PI / 2;
+    belt.position.y = 0.10;
+    ramaTorsoGroup.add(belt);
+
+    // the bark strip across the chest, as a tube following a curve
+    const sashCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.13, 0.50, 0.02),
+      new THREE.Vector3(-0.03, 0.40, 0.13),
+      new THREE.Vector3(0.10, 0.26, 0.10),
+      new THREE.Vector3(0.15, 0.10, 0.02)
+    ]);
+    const sash = new THREE.Mesh(new THREE.TubeGeometry(sashCurve, 24, 0.042, 8, false), clothDarkMat);
+    ramaTorsoGroup.add(sash);
+
+    // ---- arms
+    function buildArm(side) {
+      const shoulder = new THREE.Group();
+      shoulder.position.set(0.185 * side, 0.475, 0);
+      const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), skinMat);
+      deltoid.scale.set(1.0, 0.95, 0.95);
+      shoulder.add(deltoid);
+      const upper = capsule(0.046, 0.20, skinMat);
+      shoulder.add(upper);
+      const elbow = new THREE.Group();
+      elbow.position.set(0, -0.29, 0);
+      const fore = capsule(0.040, 0.19, skinMat);
+      elbow.add(fore);
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.085, 0.035), skinMat);
+      hand.position.set(0, -0.255, 0);
+      elbow.add(hand);
+      shoulder.add(elbow);
+      ramaTorsoGroup.add(shoulder);
+      return { shoulder, elbow, hand };
+    }
+    const armL = buildArm(-1);
+    const armR = buildArm(1);
+    ramaLeftArm = armL.shoulder;
+    ramaRightArm = armR.shoulder;
+    ramaElbowL = armL.elbow;
+    ramaElbowR = armR.elbow;
+
+    // leather bracer on the left forearm
+    const bracer = new THREE.Mesh(new THREE.CylinderGeometry(0.049, 0.045, 0.13, 10), leatherMat);
+    bracer.position.set(0, -0.13, 0);
+    armL.elbow.add(bracer);
+
+    // quiver on the back
+    const quiver = new THREE.Group();
+    quiver.position.set(0.10, 0.30, -0.13);
+    quiver.rotation.set(0.22, 0, -0.42);
+    const quiverBody = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.045, 0.42, 10), leatherMat);
+    quiver.add(quiverBody);
+    for (let i = 0; i < 5; i++) {
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.30, 4), woodMat);
+      sh.position.set((i - 2) * 0.018, 0.28, (i % 2) * 0.012);
+      quiver.add(sh);
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.05, 4), clothDarkMat);
+      fl.position.set((i - 2) * 0.018, 0.44, (i % 2) * 0.012);
+      quiver.add(fl);
+    }
+    ramaTorsoGroup.add(quiver);
+
+    // ---- the bow, in the left hand
     const bowGroup = new THREE.Group();
-    bowGroup.position.set(0, -0.25, -0.02);
-    bowGroup.rotation.y = Math.PI / 2;
-    bowGroup.rotation.x = 0.08;
-
-    const bowArcGeo = new THREE.TorusGeometry(0.55, 0.017, 8, 24, (Math.PI * 2) / 3);
-    const bowArc = new THREE.Mesh(bowArcGeo, bowMat);
-    bowArc.rotation.z = -Math.PI / 3;
-    bowArc.position.x = -0.55;
-    bowGroup.add(bowArc);
-
-    const bandGeo = new THREE.CylinderGeometry(0.021, 0.021, 0.032, 8);
-    const bandAngles = [0, 0.72, -0.72];
-    for (let b = 0; b < bandAngles.length; b++) {
-      const ang = bandAngles[b];
-      const band = new THREE.Mesh(bandGeo, goldMat);
-      band.position.set(0.55 * Math.cos(ang) - 0.55, 0.55 * Math.sin(ang), 0);
-      band.rotation.z = ang;
+    const bowCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.52, 0),
+      new THREE.Vector3(0, -0.34, -0.11),
+      new THREE.Vector3(0, -0.12, -0.14),
+      new THREE.Vector3(0, 0.0, -0.10),
+      new THREE.Vector3(0, 0.12, -0.14),
+      new THREE.Vector3(0, 0.34, -0.11),
+      new THREE.Vector3(0, 0.52, 0)
+    ]);
+    const bowMesh = new THREE.Mesh(new THREE.TubeGeometry(bowCurve, 32, 0.018, 6, false), woodMat);
+    bowGroup.add(bowMesh);
+    for (const y of [-0.34, 0, 0.34]) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.008, 6, 12), goldMat);
+      band.rotation.x = Math.PI / 2;
+      band.position.set(0, y, -0.125);
       bowGroup.add(band);
     }
-
-    const tipX = 0.55 * Math.cos(Math.PI / 3) - 0.55;
-    const tipY = 0.55 * Math.sin(Math.PI / 3);
     const stringGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(tipX, tipY, 0),
-      new THREE.Vector3(tipX, -tipY, 0)
+      new THREE.Vector3(0, 0.52, 0), new THREE.Vector3(0, 0, -0.02), new THREE.Vector3(0, -0.52, 0)
     ]);
-    const stringLine = new THREE.Line(stringGeo, new THREE.LineBasicMaterial({ color: 0xddd0ba }));
-    bowGroup.add(stringLine);
+    bowGroup.add(new THREE.Line(stringGeo, new THREE.LineBasicMaterial({ color: 0xe6dcc8 })));
+    bowGroup.position.set(0, -0.24, 0.02);
+    bowGroup.rotation.set(0, 0, 0.06);
+    armL.elbow.add(bowGroup);
+    ramaBowSmall = bowGroup;
 
-    leftForearm.add(bowGroup);
-    ramaLeftArm.add(leftForearm);
-    ramaLeftArm.rotation.x = -0.35;
-    ramaTorsoGroup.add(ramaLeftArm);
+    // resting pose: bow arm out, drawing arm bent
+    ramaLeftArm.rotation.set(-1.28, 0.15, 0.30);
+    ramaLeftArm.rotation.order = 'YXZ';
+    ramaRightArm.rotation.set(-0.55, -0.2, -0.45);
 
-    // Right arm (+X)
-    ramaRightArm = new THREE.Group();
-    ramaRightArm.position.set(0.23, 0.43, 0);
-    ramaRightArm.add(new THREE.Mesh(upperArmGeo, skinMat));
-    const rightForearm = new THREE.Group();
-    rightForearm.position.set(0, -0.27, 0);
-    rightForearm.rotation.x = -0.3;
-    rightForearm.add(new THREE.Mesh(lowerArmGeo, skinMat));
-    ramaRightArm.add(rightForearm);
-    ramaTorsoGroup.add(ramaRightArm);
+    // ---- hero rig: full-size bow held out front, arrow nocked and drawn to the cheek
+    heroRig = new THREE.Group();
+    heroRig.position.set(0.02, 0.58, -0.45);
+    heroRig.visible = false;
+    const hBow = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.62, 0),
+      new THREE.Vector3(0, -0.40, -0.15),
+      new THREE.Vector3(0, -0.16, -0.20),
+      new THREE.Vector3(0, 0.00, -0.14),
+      new THREE.Vector3(0, 0.16, -0.20),
+      new THREE.Vector3(0, 0.40, -0.15),
+      new THREE.Vector3(0, 0.62, 0)
+    ]);
+    heroRig.add(new THREE.Mesh(new THREE.TubeGeometry(hBow, 40, 0.024, 7, false), woodMat));
+    for (const y of [-0.42, 0, 0.42]) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.010, 6, 12), goldMat);
+      band.rotation.x = Math.PI / 2;
+      band.position.set(0, y, -0.17);
+      heroRig.add(band);
+    }
+    // grip wrap
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.20, 10), leatherMat);
+    grip.position.set(0, 0, -0.145);
+    heroRig.add(grip);
+    // drawn string, pulled to the nock
+    const nock = new THREE.Vector3(0, 0.02, 0.30);
+    const stringPts = [];
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12;
+      stringPts.push(new THREE.Vector3(0, 0.62 - 1.24 * t, 0).lerp(nock, Math.sin(Math.PI * t) * 1.0));
+    }
+    heroRig.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(stringPts),
+      new THREE.LineBasicMaterial({ color: 0xf0e6d2 })));
+    // the arrow: shaft, iron head, fletching
+    const arrow = new THREE.Group();
+    arrow.position.set(0, 0.02, 0);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1.18, 6), woodMat);
+    shaft.rotation.x = Math.PI / 2;
+    shaft.position.z = -0.29;
+    arrow.add(shaft);
+    const arrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.13, 4), new THREE.MeshStandardMaterial({ color: 0x9a978f, roughness: 0.3, metalness: 0.85 }));
+    arrowHead.rotation.x = -Math.PI / 2;
+    arrowHead.position.z = -0.92;
+    arrow.add(arrowHead);
+    for (let f = 0; f < 3; f++) {
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.075, 0.11), new THREE.MeshStandardMaterial({ color: 0xb9563a, roughness: 0.8, side: THREE.DoubleSide }));
+      fl.position.set(0, 0, 0.24);
+      fl.rotation.z = (f / 3) * Math.PI * 2;
+      fl.translateY(0.045);
+      arrow.add(fl);
+    }
+    heroRig.add(arrow);
+    ramaTorsoGroup.add(heroRig);
   }
 
+  // ---------- Rakshasa soldier, modelled ----------
+  // Hunched, heavy, horned: dark red hide, iron plate with rivets, ragged kilt,
+  // clawed hands, a spiked mace. Parts are merged per material so a wave stays cheap.
   function buildEnemyPool(shadowGeo, shadowTex) {
-    // A rakshasa is a broad, heavy humanoid: dark red skin, iron chest and shoulders,
-    // a ragged kilt, a mace in the right hand. Built from primitives, shared across the pool.
-    const legThigh = new THREE.CylinderGeometry(0.105, 0.088, 0.52, 7);
-    legThigh.translate(0, -0.26, 0);
-    const legShin = new THREE.CylinderGeometry(0.084, 0.068, 0.50, 7);
-    legShin.translate(0, -0.78, 0);
-    const legGeo = mergeGeometries([legThigh, legShin]);
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0x8a3d33, roughness: 0.62 });
+    const skinDarkMat = new THREE.MeshStandardMaterial({ color: 0x6d2b25, roughness: 0.66 });
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x54524d, roughness: 0.36, metalness: 0.72 });
+    const kiltMat = new THREE.MeshStandardMaterial({ color: 0x3f3a2b, roughness: 0.94 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff8a2a });
+    const fangMat = new THREE.MeshStandardMaterial({ color: 0xe8ddc6, roughness: 0.45 });
+    const clawMat = new THREE.MeshStandardMaterial({ color: 0x2a2320, roughness: 0.6 });
 
-    const kiltGeo = new THREE.CylinderGeometry(0.29, 0.37, 0.50, 10);
-    kiltGeo.translate(0, 0.25, 0);
+    function capsuleGeo(r, len) {
+      const g = new THREE.CapsuleGeometry(r, len, 4, 9);
+      g.translate(0, -len / 2 - r, 0);
+      return g;
+    }
 
-    const torsoGeo = new THREE.CylinderGeometry(0.30, 0.34, 0.52, 10);
-    torsoGeo.translate(0, 0.26, 0);
+    // ---- shared geometries
+    // body: pelvis + belly + chest barrel + neck + head, merged in skin
+    const bodyParts = [];
+    const pelvisG = new THREE.CapsuleGeometry(0.20, 0.12, 4, 10); pelvisG.translate(0, 0.06, 0); bodyParts.push(pelvisG);
+    const bellyG = new THREE.SphereGeometry(0.235, 14, 10); bellyG.scale(1.0, 0.85, 0.82); bellyG.translate(0, 0.24, 0.02); bodyParts.push(bellyG);
+    const chestG = new THREE.SphereGeometry(0.265, 16, 12); chestG.scale(1.22, 0.95, 0.84); chestG.translate(0, 0.47, 0.0); bodyParts.push(chestG);
+    const neckG = new THREE.CapsuleGeometry(0.085, 0.08, 3, 8); neckG.translate(0, 0.64, 0.01); bodyParts.push(neckG);
+    const headG = new THREE.SphereGeometry(0.155, 16, 12); headG.scale(1.02, 1.06, 1.0); headG.translate(0, 0.775, 0.02); bodyParts.push(headG);
+    const jawG = new THREE.SphereGeometry(0.105, 12, 9); jawG.scale(0.95, 0.66, 0.95); jawG.translate(0, 0.715, 0.045); bodyParts.push(jawG);
+    const browG = new THREE.BoxGeometry(0.20, 0.035, 0.06); browG.translate(0, 0.815, 0.115); bodyParts.push(browG);
+    const bodyGeo = mergeGeometries(bodyParts);
 
-    // Chest plate and two shoulder caps in iron, merged into one draw.
-    const chestPart = new THREE.BoxGeometry(0.62, 0.44, 0.46);
-    chestPart.translate(0, 0.30, 0);
-    const lShoulderPart = new THREE.SphereGeometry(0.13, 8, 6);
-    lShoulderPart.scale(1.15, 0.8, 1.05);
-    lShoulderPart.translate(-0.37, 0.50, 0);
-    const rShoulderPart = new THREE.SphereGeometry(0.13, 8, 6);
-    rShoulderPart.scale(1.15, 0.8, 1.05);
-    rShoulderPart.translate(0.37, 0.50, 0);
-    const armorGeo = mergeGeometries([chestPart, lShoulderPart, rShoulderPart]);
+    // horns, ears, fangs and claws in their own materials
+    const hornParts = [];
+    for (const s of [-1, 1]) {
+      const h1 = new THREE.ConeGeometry(0.035, 0.17, 6);
+      h1.rotateZ(s * 0.55); h1.rotateX(-0.25); h1.translate(0.085 * s, 0.90, 0.01);
+      hornParts.push(h1);
+      const ear = new THREE.ConeGeometry(0.030, 0.10, 5);
+      ear.rotateZ(s * 1.15); ear.translate(0.16 * s, 0.775, -0.01);
+      hornParts.push(ear);
+    }
+    const hornGeo = mergeGeometries(hornParts);
 
-    const neckGeo = new THREE.CylinderGeometry(0.078, 0.088, 0.12, 8);
-    neckGeo.translate(0, 0.58, 0);
+    const fangParts = [];
+    for (const s of [-1, 1]) {
+      const f1 = new THREE.ConeGeometry(0.017, 0.075, 5);
+      f1.rotateX(Math.PI); f1.translate(0.045 * s, 0.695, 0.115);
+      fangParts.push(f1);
+      const f2 = new THREE.ConeGeometry(0.012, 0.045, 5);
+      f2.rotateX(Math.PI); f2.translate(0.082 * s, 0.712, 0.095);
+      fangParts.push(f2);
+    }
+    const fangGeo = mergeGeometries(fangParts);
 
-    const headGeo = new THREE.SphereGeometry(0.205, 12, 10);
-    headGeo.scale(1.0, 1.08, 1.0);
-    headGeo.translate(0, 0.74, 0);
+    const eyeParts = [];
+    for (const s of [-1, 1]) {
+      const e = new THREE.SphereGeometry(0.024, 8, 6);
+      e.translate(0.058 * s, 0.792, 0.118);
+      eyeParts.push(e);
+    }
+    const eyesGeo = mergeGeometries(eyeParts);
 
-    // Ember eyes and fangs, facing -Z
-    const eyeL = new THREE.SphereGeometry(0.034, 8, 6);
-    eyeL.translate(-0.075, 0.76, -0.175);
-    const eyeR = new THREE.SphereGeometry(0.034, 8, 6);
-    eyeR.translate(0.075, 0.76, -0.175);
-    const eyesGeo = mergeGeometries([eyeL, eyeR]);
+    // armour: chest plate, two shoulder caps with spikes, waist band, all in iron
+    const armorParts = [];
+    const plate = new THREE.BoxGeometry(0.50, 0.40, 0.34);
+    plate.translate(0, 0.47, 0.06);
+    armorParts.push(plate);
+    const plateLip = new THREE.BoxGeometry(0.54, 0.06, 0.38);
+    plateLip.translate(0, 0.28, 0.06);
+    armorParts.push(plateLip);
+    for (const s of [-1, 1]) {
+      const cap = new THREE.SphereGeometry(0.115, 10, 8);
+      cap.scale(1.2, 0.85, 1.1);
+      cap.translate(0.40 * s, 0.58, 0);
+      armorParts.push(cap);
+      const spike = new THREE.ConeGeometry(0.035, 0.13, 5);
+      spike.rotateZ(s * -0.5);
+      spike.translate(0.46 * s, 0.68, 0);
+      armorParts.push(spike);
+    }
+    for (let i = 0; i < 10; i++) {
+      const rv = new THREE.SphereGeometry(0.012, 6, 5);
+      const col = i % 5, row = Math.floor(i / 5);
+      rv.translate(-0.18 + col * 0.09, 0.38 + row * 0.16, 0.235);
+      armorParts.push(rv);
+    }
+    const armorGeo = mergeGeometries(armorParts);
 
-    const fangL = new THREE.ConeGeometry(0.019, 0.075, 5);
-    fangL.rotateX(Math.PI);
-    fangL.translate(-0.055, 0.665, -0.165);
-    const fangR = new THREE.ConeGeometry(0.019, 0.075, 5);
-    fangR.rotateX(Math.PI);
-    fangR.translate(0.055, 0.665, -0.165);
-    const fangsGeo = mergeGeometries([fangL, fangR]);
+    // ragged kilt: a flared ring plus hanging strips
+    const kiltParts = [];
+    const skirt = new THREE.CylinderGeometry(0.24, 0.30, 0.44, 14, 1, true);
+    skirt.translate(0, 0.10, 0);
+    kiltParts.push(skirt);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const strip = new THREE.BoxGeometry(0.055, 0.20 + (i % 3) * 0.06, 0.02);
+      strip.translate(Math.sin(a) * 0.28, -0.14, Math.cos(a) * 0.28);
+      kiltParts.push(strip);
+    }
+    const kiltGeo = mergeGeometries(kiltParts);
 
-    // Arm hanging from the shoulder pivot
-    const armUpper = new THREE.CylinderGeometry(0.082, 0.070, 0.40, 7);
-    armUpper.translate(0, -0.20, 0);
-    const armLower = new THREE.CylinderGeometry(0.068, 0.055, 0.36, 7);
-    armLower.translate(0, -0.55, 0);
-    const armGeo = mergeGeometries([armUpper, armLower]);
+    // limbs
+    const legGeo = mergeGeometries([
+      capsuleGeo(0.095, 0.34),
+      (function () { const g = capsuleGeo(0.078, 0.32); g.translate(0, -0.52, 0); return g; })(),
+      (function () { const g = new THREE.BoxGeometry(0.13, 0.07, 0.24); g.translate(0, -0.98, 0.05); return g; })()
+    ]);
+    const armGeo = mergeGeometries([
+      capsuleGeo(0.085, 0.28),
+      (function () { const g = capsuleGeo(0.070, 0.26); g.translate(0, -0.42, 0); return g; })(),
+      (function () { const g = new THREE.BoxGeometry(0.10, 0.10, 0.09); g.translate(0, -0.66, 0); return g; })()
+    ]);
+    const clawParts = [];
+    for (let i = 0; i < 3; i++) {
+      const c = new THREE.ConeGeometry(0.014, 0.075, 4);
+      c.rotateX(Math.PI * 0.55);
+      c.translate((i - 1) * 0.028, -0.71, 0.045);
+      clawParts.push(c);
+    }
+    const clawGeo = mergeGeometries(clawParts);
 
-    // Spiked mace, held point-down from the right hand
+    // mace
     const maceParts = [];
-    const shaft = new THREE.CylinderGeometry(0.028, 0.024, 0.88, 6);
+    const shaft = new THREE.CylinderGeometry(0.030, 0.026, 0.95, 7);
     shaft.rotateX(Math.PI / 2);
-    shaft.translate(0, 0, -0.34);
+    shaft.translate(0, 0, -0.36);
     maceParts.push(shaft);
-    const maceBall = new THREE.SphereGeometry(0.125, 8, 7);
-    maceBall.translate(0, 0, -0.82);
-    maceParts.push(maceBall);
-    const spikeDirs = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, -1]];
-    for (let s = 0; s < spikeDirs.length; s++) {
-      const sp = new THREE.ConeGeometry(0.032, 0.11, 5);
-      const d = spikeDirs[s];
+    const ball = new THREE.SphereGeometry(0.135, 10, 8);
+    ball.translate(0, 0, -0.88);
+    maceParts.push(ball);
+    for (const d of [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, -1], [0.7, 0.7, 0], [-0.7, 0.7, 0]]) {
+      const sp = new THREE.ConeGeometry(0.032, 0.12, 5);
       if (d[1] === -1) sp.rotateX(Math.PI);
       else if (d[0] === 1) sp.rotateZ(-Math.PI / 2);
       else if (d[0] === -1) sp.rotateZ(Math.PI / 2);
       else if (d[2] === -1) sp.rotateX(-Math.PI / 2);
-      sp.translate(d[0] * 0.15, d[1] * 0.15, -0.82 + d[2] * 0.15);
+      sp.translate(d[0] * 0.17, d[1] * 0.17, -0.88 + d[2] * 0.17);
       maceParts.push(sp);
     }
     const maceGeo = mergeGeometries(maceParts);
-
-    const sharedSkinMat = new THREE.MeshStandardMaterial({ color: PAL.rakSkin, roughness: 0.72 });
-    const sharedArmorMat = new THREE.MeshStandardMaterial({ color: PAL.rakArmor, roughness: 0.42, metalness: 0.65 });
-    const sharedKiltMat = new THREE.MeshStandardMaterial({ color: PAL.rakKilt, roughness: 0.92 });
-    const sharedEyeMat = new THREE.MeshBasicMaterial({ color: PAL.rakEyes });
-    const sharedFangMat = new THREE.MeshStandardMaterial({ color: 0xe6dbc4, roughness: 0.55 });
-    const sharedShadowMat = new THREE.MeshBasicMaterial({
-      map: shadowTex,
-      transparent: true,
-      opacity: 0.62,
-      depthWrite: false
-    });
 
     for (let i = 0; i < MAX_ALIVE_ENEMIES; i++) {
       const root = new THREE.Group();
@@ -1382,110 +1773,84 @@ import * as THREE from 'three';
       scene.add(root);
 
       const fadeMats = {
-        skin: new THREE.MeshStandardMaterial({ color: PAL.rakSkin, roughness: 0.72, transparent: true, opacity: 1 }),
-        armor: new THREE.MeshStandardMaterial({ color: PAL.rakArmor, roughness: 0.42, metalness: 0.65, transparent: true, opacity: 1 }),
-        kilt: new THREE.MeshStandardMaterial({ color: PAL.rakKilt, roughness: 0.92, transparent: true, opacity: 1 }),
-        eye: new THREE.MeshBasicMaterial({ color: PAL.rakEyes, transparent: true, opacity: 1 }),
-        fang: new THREE.MeshStandardMaterial({ color: 0xe6dbc4, roughness: 0.55, transparent: true, opacity: 1 }),
-        shadow: new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.62, depthWrite: false })
+        skin: new THREE.MeshStandardMaterial({ color: 0x8a3d33, roughness: 0.62, transparent: true, opacity: 1 }),
+        armor: new THREE.MeshStandardMaterial({ color: 0x54524d, roughness: 0.36, metalness: 0.72, transparent: true, opacity: 1 }),
+        kilt: new THREE.MeshStandardMaterial({ color: 0x3f3a2b, roughness: 0.94, transparent: true, opacity: 1 }),
+        eye: new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 1 }),
+        fang: new THREE.MeshStandardMaterial({ color: 0xe8ddc6, roughness: 0.45, transparent: true, opacity: 1 }),
+        shadow: new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.6, depthWrite: false })
       };
 
-      const shadowMesh = new THREE.Mesh(shadowGeo, sharedShadowMat);
-      shadowMesh.scale.set(1.9, 1, 1.9);
+      const shadowMesh = new THREE.Mesh(shadowGeo, fadeMats.shadow);
+      shadowMesh.scale.set(2.1, 1, 2.1);
       shadowMesh.position.y = 0.03;
       root.add(shadowMesh);
 
       const bodyPivot = new THREE.Group();
       root.add(bodyPivot);
 
-      const leftLeg = new THREE.Mesh(legGeo, sharedSkinMat);
-      leftLeg.position.set(-0.16, 1.02, 0);
+      const leftLeg = new THREE.Mesh(legGeo, skinMat);
+      leftLeg.position.set(-0.155, 1.0, 0);
       bodyPivot.add(leftLeg);
-
-      const rightLeg = new THREE.Mesh(legGeo, sharedSkinMat);
-      rightLeg.position.set(0.16, 1.02, 0);
+      const rightLeg = new THREE.Mesh(legGeo, skinMat);
+      rightLeg.position.set(0.155, 1.0, 0);
       bodyPivot.add(rightLeg);
 
-      const kiltMesh = new THREE.Mesh(kiltGeo, sharedKiltMat);
-      kiltMesh.position.y = 0.86;
+      const kiltMesh = new THREE.Mesh(kiltGeo, kiltMat);
+      kiltMesh.position.y = 0.98;
       bodyPivot.add(kiltMesh);
 
       const torsoGroup = new THREE.Group();
       torsoGroup.position.y = 1.08;
       bodyPivot.add(torsoGroup);
 
-      const torsoMesh = new THREE.Mesh(torsoGeo, sharedSkinMat);
-      torsoGroup.add(torsoMesh);
+      const bodyMesh = new THREE.Mesh(bodyGeo, skinMat);
+      torsoGroup.add(bodyMesh);
 
-      const armorMesh = new THREE.Mesh(armorGeo, sharedArmorMat);
+      const armorMesh = new THREE.Mesh(armorGeo, armorMat);
       torsoGroup.add(armorMesh);
 
-      const neckMesh = new THREE.Mesh(neckGeo, sharedSkinMat);
-      torsoGroup.add(neckMesh);
+      const hornMesh = new THREE.Mesh(hornGeo, skinDarkMat);
+      torsoGroup.add(hornMesh);
 
-      const headMesh = new THREE.Mesh(headGeo, sharedSkinMat);
-      torsoGroup.add(headMesh);
-
-      const eyesMesh = new THREE.Mesh(eyesGeo, sharedEyeMat);
-      torsoGroup.add(eyesMesh);
-
-      const fangsMesh = new THREE.Mesh(fangsGeo, sharedFangMat);
+      const fangsMesh = new THREE.Mesh(fangGeo, fangMat);
       torsoGroup.add(fangsMesh);
 
-      const leftArm = new THREE.Mesh(armGeo, sharedSkinMat);
-      leftArm.position.set(-0.39, 0.46, 0);
-      leftArm.rotation.z = 0.10;
+      const eyesMesh = new THREE.Mesh(eyesGeo, eyeMat);
+      torsoGroup.add(eyesMesh);
+
+      const leftArm = new THREE.Mesh(armGeo, skinMat);
+      leftArm.position.set(-0.42, 0.52, 0);
+      leftArm.rotation.z = 0.14;
       torsoGroup.add(leftArm);
 
       const rightArmPivot = new THREE.Group();
-      rightArmPivot.position.set(0.39, 0.46, 0);
-      rightArmPivot.rotation.z = -0.10;
-      const rightArmMesh = new THREE.Mesh(armGeo, sharedSkinMat);
+      rightArmPivot.position.set(0.42, 0.52, 0);
+      rightArmPivot.rotation.z = -0.14;
+      const rightArmMesh = new THREE.Mesh(armGeo, skinMat);
       rightArmPivot.add(rightArmMesh);
-
-      const maceMesh = new THREE.Mesh(maceGeo, sharedArmorMat);
-      maceMesh.position.set(0, -0.62, 0);
-      maceMesh.rotation.x = -0.5;
+      const clawsR = new THREE.Mesh(clawGeo, clawMat);
+      clawsR.position.set(0, -0.10, 0);
+      rightArmPivot.add(clawsR);
+      const maceMesh = new THREE.Mesh(maceGeo, armorMat);
+      maceMesh.position.set(0, -0.62, 0.05);
+      maceMesh.rotation.x = -0.45;
       rightArmPivot.add(maceMesh);
       torsoGroup.add(rightArmPivot);
 
       enemyPool.push({
-        active: false,
-        dying: false,
-        deathTimer: 0,
-        toppleDir: 1,
-        x: 0,
-        z: 0,
-        speed: 3.0,
-        walkPhase: 0,
-        attackCd: 0,
-        swingAnim: 0,
-        root,
-        bodyPivot,
-        torsoGroup,
-        leftLeg,
-        rightLeg,
-        leftArm,
-        rightArmPivot,
+        active: false, dying: false, deathTimer: 0, toppleDir: 1,
+        x: 0, z: 0, speed: 3.0, walkPhase: 0, attackCd: 0, swingAnim: 0,
+        root, bodyPivot, torsoGroup, leftLeg, rightLeg, leftArm, rightArmPivot,
         shadowMesh,
-        skinMeshes: [leftLeg, rightLeg, torsoMesh, neckMesh, headMesh, leftArm, rightArmMesh],
-        armorMeshes: [armorMesh, maceMesh],
-        kiltMesh,
-        eyesMesh,
-        fangsMesh,
-        sharedMats: {
-          skin: sharedSkinMat,
-          armor: sharedArmorMat,
-          kilt: sharedKiltMat,
-          eye: sharedEyeMat,
-          fang: sharedFangMat,
-          shadow: sharedShadowMat
-        },
+        skinMeshes: [leftLeg, rightLeg, bodyMesh, hornMesh, leftArm, rightArmMesh],
+        armorMeshes: [armorMesh, maceMesh, clawsR],
+        kiltMesh, eyesMesh, fangsMesh,
+        sharedMats: { skin: skinMat, armor: armorMat, kilt: kiltMat, eye: eyeMat, fang: fangMat, shadow: fadeMats.shadow },
         fadeMats
       });
     }
   }
-
 
   function setEnemyMaterials(e, useFade) {
     const m = useFade ? e.fadeMats : e.sharedMats;
@@ -1897,6 +2262,8 @@ import * as THREE from 'three';
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
+    if (composer) composer.setSize(w, h);
+    if (bloomPass) bloomPass.setSize(w, h);
   }
   window.addEventListener('resize', onResize);
   window.addEventListener('orientationchange', () => setTimeout(onResize, 120));
@@ -1928,7 +2295,8 @@ import * as THREE from 'three';
       ramaTorsoGroup.position.y = 0.92 + Math.sin(ramaIdleTime * 2.1) * 0.014;
     }
 
-    renderer.render(scene, camera);
+    if (gradeShader) gradeShader.uniforms.uTime.value = now * 0.001;
+    if (composer) composer.render(); else renderer.render(scene, camera);
 
     if (!firstFrameLogged) {
       firstFrameLogged = true;
