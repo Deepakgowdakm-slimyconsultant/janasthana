@@ -220,7 +220,7 @@
     inset: 0;
     pointer-events: none;
     z-index: 3;
-    background: radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 40%, rgba(6,8,5,0.62) 100%);
+    background: radial-gradient(ellipse at 50% 44%, rgba(0,0,0,0) 46%, rgba(6,8,5,0.42) 100%);
   }
 
   #agniBtn {
@@ -784,7 +784,7 @@ import * as THREE from 'three';
   const tmpVecB = new THREE.Vector3();
   const tmpVecC = new THREE.Vector3();
   const camTarget = new THREE.Vector3(-0.4, 1.25, -10.0);
-  const camDesired = new THREE.Vector3(0, 5.6, 9.2);
+  const camDesired = new THREE.Vector3(0, 5.1, 8.7);
 
   function initScene() {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -800,7 +800,7 @@ import * as THREE from 'three';
     scene.fog = new THREE.FogExp2(0x1e2719, 0.0062);
 
     camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.3, 300);
-    camera.position.set(2.4, 5.6, 9.2);
+    camera.position.set(2.2, 5.1, 8.7);
     camera.lookAt(camTarget);
 
     // Lighting
@@ -844,7 +844,7 @@ import * as THREE from 'three';
     groundTexRef = groundTex;
     const groundMat = new THREE.MeshStandardMaterial({
       map: groundTex,
-      color: 0xbfb3a6,
+      color: 0xd2c6b6,
       vertexColors: true,
       roughness: 0.96,
       metalness: 0.02
@@ -1738,7 +1738,7 @@ import * as THREE from 'three';
     ramaGroup.position.set(0, 0, 0);
     ramaGroup.rotation.y = 0;
     camTarget.set(-0.4, 1.25, -10.0);
-    camera.position.set(2.4, 5.6, 9.2);
+    camera.position.set(2.2, 5.1, 8.7);
     camera.lookAt(camTarget);
 
     agniRingMesh.visible = false;
@@ -2015,7 +2015,7 @@ import * as THREE from 'three';
 
     // Camera damped follow (fixed north-up orientation)
     const followT = 1 - Math.exp(-8 * dt);
-    camDesired.set(ramaPos.x + 2.4, 5.6, ramaPos.z + 9.2);
+    camDesired.set(ramaPos.x + 2.2, 5.1, ramaPos.z + 8.7);
     camera.position.lerp(camDesired, followT);
     ramaTorch.position.set(ramaPos.x - 2.2, 4.4, ramaPos.z + 2.8);
     tmpVecA.set(ramaPos.x - 0.4, 1.25, ramaPos.z - 10.0);
