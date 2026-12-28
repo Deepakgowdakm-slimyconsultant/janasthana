@@ -1153,7 +1153,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     camera.lookAt(camTarget);
 
     // Lighting
-    const hemi = new THREE.HemisphereLight(0x9fc6d8, 0x6a4a2a, 2.4);
+    const hemi = new THREE.HemisphereLight(0x9fc6d8, 0x6a4a2a, 2.85);
     scene.add(hemi);
 
     // Key: low warm sun through the canopy, and the only shadow caster.
@@ -1187,7 +1187,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     const rimWarm = new THREE.DirectionalLight(0xffb070, 1.25);
     rimWarm.position.set(6, 3.2, -9);
     scene.add(rimWarm);
-    const fill = new THREE.DirectionalLight(0x8fa6cc, 1.1);
+    const fill = new THREE.DirectionalLight(0x8fa6cc, 1.75);
     fill.position.set(3, 3.4, 12);
     scene.add(fill);
 
