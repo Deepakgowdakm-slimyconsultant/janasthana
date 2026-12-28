@@ -748,6 +748,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
   function renderOnce(angle, t) {
     heroOrbit(angle, t);
+    drawPhase = Math.min(1, Math.max(0, (t % 3.2) / 1.4));
+    if (ramaModel) poseArcher(drawPhase);
     if (gradeShader) gradeShader.uniforms.uTime.value = t || 0;
     if (composer) composer.render(); else renderer.render(scene, camera);
     return true;
@@ -1771,8 +1773,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       const t = i / 12;
       stringPts.push(new THREE.Vector3(0, 0.62 - 1.24 * t, 0).lerp(nock, Math.sin(Math.PI * t) * 1.0));
     }
-    heroRig.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(stringPts),
-      new THREE.LineBasicMaterial({ color: 0xf0e6d2 })));
+    const stringLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(stringPts),
+      new THREE.LineBasicMaterial({ color: 0xf0e6d2 }));
+    heroRig.add(stringLine);
+    heroRig.userData.stringLine = stringLine;
     // the arrow: shaft, iron head, fletching
     const arrow = new THREE.Group();
     arrow.position.set(0, 0.02, 0.20);
@@ -1792,6 +1796,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       arrow.add(fl);
     }
     heroRig.add(arrow);
+    heroRig.userData.arrow = arrow;
     ramaTorsoGroup.add(heroRig);
   }
 
@@ -2469,7 +2474,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       fpsAccum = 0;
     }
 
-    if (mode === 'playing') {
+    if (mode === 'hero' && ramaModel) {
+      drawPhase = Math.min(1, Math.max(0, (tsec % 3.2) / 1.4));
+      poseArcher(drawPhase);
+    } else if (mode === 'playing') {
       updatePlaying(dt);
     } else if (mode === 'title') {
       // Gentle idle breathing bob on title screen backdrop
@@ -2799,21 +2807,38 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     bone.updateWorldMatrix(false, true);
   }
 
-  function poseArcher() {
+  let drawPhase = 0.0;
+
+  function poseArcher(draw) {
+    const d = (draw === undefined) ? drawPhase : draw;
     if (!ramaModel || !ramaBones) return;
     ramaModel.updateMatrixWorld(true);
     const b = ramaBones;
     const W = (x, y, z) => ramaModel.localToWorld(new THREE.Vector3(x, y, z));
-    // torso turns into the shot
-    if (b.spine_02) b.spine_02.rotation.y += 0.10;
-    if (b.spine_03) b.spine_03.rotation.y += 0.12;
+    // torso turns into the shot (absolute, from the captured rest pose)
+    if (b.spine_02) { b.spine_02.quaternion.copy(b.spine_02.userData.rest); b.spine_02.rotateY(0.10 + 0.05 * d); }
+    if (b.spine_03) { b.spine_03.quaternion.copy(b.spine_03.userData.rest); b.spine_03.rotateY(0.12 + 0.06 * d); }
     // bow arm out to the left, straight
     aimBone(b.upperarm_l, W(-0.50, 1.37, 0.12));
     aimBone(b.lowerarm_l, W(-0.96, 1.33, 0.20));
-    // drawing arm: elbow out and back, hand pulled to the cheek
-    aimBone(b.upperarm_r, W(0.42, 1.41, -0.05));
-    aimBone(b.lowerarm_r, W(0.09, 1.50, 0.09));
+    // drawing arm: elbow out and back, hand pulled to the cheek as the draw comes on
+    aimBone(b.upperarm_r, W(0.42 - 0.06 * d, 1.41 + 0.02 * d, -0.05 + 0.02 * d));
+    aimBone(b.lowerarm_r, W(0.09 + 0.30 * (1 - d), 1.50 + 0.02 * (1 - d), 0.09 + 0.24 * (1 - d)));
     ramaModel.updateMatrixWorld(true);
+    // the string follows the drawing hand, and the arrow slides back with it
+    if (heroRig && heroRig.userData.stringLine && b.hand_r) {
+      const hp = new THREE.Vector3().setFromMatrixPosition(b.hand_r.matrixWorld);
+      heroRig.worldToLocal(hp);
+      const nock = new THREE.Vector3(hp.x * 0.35, hp.y * 0.35, Math.min(0.52, Math.max(0.05, hp.z + 0.30)));
+      const pts = [];
+      for (let i = 0; i <= 12; i++) {
+        const t = i / 12;
+        pts.push(new THREE.Vector3(0, 0.62 - 1.24 * t, 0).lerp(nock, Math.sin(Math.PI * t)));
+      }
+      heroRig.userData.stringLine.geometry.dispose();
+      heroRig.userData.stringLine.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+      if (heroRig.userData.arrow) heroRig.userData.arrow.position.z = 0.20 + 0.16 * d;
+    }
   }
 
   function useRamaModel() {
@@ -2827,7 +2852,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       ramaModel.traverse((o) => { if (o.isMesh && o.material && o.material.color) o.material.color.multiplyScalar(0.72); });
       ramaModel.userData.cel = true;
     }
-    poseArcher();
+    poseArcher(drawPhase);
     if (!ramaModel.userData.clothes) {
       const rampT = api._ramp || makeRampTexture();
       const cloth = new THREE.MeshToonMaterial({ color: 0x7d5a30, gradientMap: rampT, side: THREE.DoubleSide });
@@ -2876,7 +2901,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         scene.add(m);
         ramaModel = m;
         ramaBones = {};
-        m.traverse((o) => { if (o.isBone) ramaBones[o.name] = o; });
+        m.traverse((o) => { if (o.isBone) { ramaBones[o.name] = o; o.userData.rest = o.quaternion.clone(); } });
         if (mode === 'hero') useRamaModel();
         resolve(m);
       }, undefined, () => resolve(null));
