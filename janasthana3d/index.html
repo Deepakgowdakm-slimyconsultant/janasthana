@@ -3008,7 +3008,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     ramaModel.rotation.set(0, 0.15, 0);
     if (!ramaModel.userData.cel) {
       celify(ramaModel, { outlineScale: 1.012 });
-      ramaModel.traverse((o) => { if (o.isMesh && o.material && o.material.color) o.material.color.setHex(0x8f6146); });
+      ramaModel.traverse((o) => { if (o.isMesh && o.material && o.material.color) o.material.color.setHex(0x744d36); });
       ramaModel.userData.cel = true;
     }
     poseArcher(drawPhase);
