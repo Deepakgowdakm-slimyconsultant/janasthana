@@ -719,7 +719,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
   function applyCelLook() {
     scene.background = new THREE.Color(0x1b2730);
     if (backdropMat && backdropMat.color) { backdropMat.color.setRGB(1.9, 1.9, 1.9); }
-    scene.add(new THREE.AmbientLight(0xffe6c8, 0.85));
+    scene.add(new THREE.AmbientLight(0xffd9a8, 0.55));
     if (ramaGroup) celify(ramaGroup, { outlineScale: 1.075 });
     if (ramaBowSmall) ramaBowSmall.visible = false;
     if (heroRig) {
@@ -1018,11 +1018,11 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     camera.lookAt(camTarget);
 
     // Lighting
-    const hemi = new THREE.HemisphereLight(0x8fb0cc, 0x4a3a28, 2.6);
+    const hemi = new THREE.HemisphereLight(0x7fa8c8, 0x5a4026, 2.2);
     scene.add(hemi);
 
     // Key: low warm sun through the canopy, and the only shadow caster.
-    const dir = new THREE.DirectionalLight(0xffe0bc, 4.6);
+    const dir = new THREE.DirectionalLight(0xffc98a, 4.2);
     dir.position.set(-14, 13, 16);
     dir.castShadow = true;
     dir.shadow.mapSize.set(1024, 1024);
@@ -1111,14 +1111,15 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
         '  c.g = texture2D(tDiffuse, vUv).g;',
         '  c.b = texture2D(tDiffuse, vUv - dir * fringe).b;',
         '  float lum = dot(c, vec3(0.299, 0.587, 0.114));',
-        '  vec3 shadowTint = vec3(0.10, 0.26, 0.32);',
+        '  vec3 shadowTint = vec3(0.17, 0.34, 0.40);',
         '  vec3 highTint = vec3(1.06, 0.92, 0.74);',
         '  c = mix(c * shadowTint * 2.4, c * highTint, smoothstep(0.18, 0.72, lum));',
         '  c = floor(c * 30.0) / 30.0;',
         '  float d = distance(vUv, vec2(0.5, 0.52));',
         '  c *= mix(1.0, smoothstep(0.98, 0.30, d), uVig * 0.26);',
         '  c = pow(c, vec3(0.88));',
-        '  c += vec3(0.012, 0.008, 0.003);',
+        '  c *= 1.45;
+  c += vec3(0.020, 0.013, 0.006);',
         '  float g = hash(vUv * 1024.0 + uTime) - 0.5;',
         '  c += g * 0.022;',
         '  gl_FragColor = vec4(c, 1.0);',
@@ -1130,7 +1131,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
     // Backdrop: open-ended cylinder radius 130, height 80, rendered from inside
     // Seam at theta = 0 (+Z, behind start position)
-    const backdropGeo = new THREE.CylinderGeometry(72, 72, 64, 64, 4, true);
+    const backdropGeo = new THREE.CylinderGeometry(58, 58, 110, 64, 4, true);
     const bPos = backdropGeo.attributes.position;
     const bColors = new Float32Array(bPos.count * 3);
     const fogC = new THREE.Color(PAL.fogHex);
@@ -1160,7 +1161,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
       fog: true
     });
     const backdrop = new THREE.Mesh(backdropGeo, backdropMat);
-    backdrop.position.y = 20;
+    backdrop.position.y = 34;
     scene.add(backdrop);
 
     const shadowTex = createShadowTexture();
