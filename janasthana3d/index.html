@@ -725,9 +725,20 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   }
 
   function applyCelLook() {
-    scene.background = new THREE.Color(0x1b2730);
+    if (!scene.background || !scene.background.isTexture) {
+      const skyC = document.createElement('canvas'); skyC.width = 8; skyC.height = 128;
+      const sg = skyC.getContext('2d');
+      const grad = sg.createLinearGradient(0, 0, 0, 128);
+      grad.addColorStop(0, '#4a7378');
+      grad.addColorStop(0.55, '#2f4a4c');
+      grad.addColorStop(1, '#1b2a29');
+      sg.fillStyle = grad; sg.fillRect(0, 0, 8, 128);
+      const skyTex = new THREE.CanvasTexture(skyC);
+      skyTex.colorSpace = THREE.SRGBColorSpace;
+      scene.background = skyTex;
+    }
     if (backdropMat && backdropMat.color) { backdropMat.color.setRGB(1.9, 1.9, 1.9); }
-    scene.add(new THREE.AmbientLight(0xffd9a8, 0.55));
+    scene.add(new THREE.AmbientLight(0xffc98a, 0.75));
     if (ramaGroup) celify(ramaGroup, { outlineScale: 1.075 });
     if (ramaBowSmall) ramaBowSmall.visible = false;
     if (heroRig) {
@@ -1025,18 +1036,18 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     scene.environment = envTexture;
     scene.environmentIntensity = 0.55;
     scene.background = new THREE.Color(0x0e140f);
-    scene.fog = new THREE.FogExp2(0x2a3424, 0.020);
+    scene.fog = new THREE.FogExp2(0x2f4446, 0.017);
 
     camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.3, 300);
     camera.position.set(2.2, 5.1, 8.7);
     camera.lookAt(camTarget);
 
     // Lighting
-    const hemi = new THREE.HemisphereLight(0x7fa8c8, 0x5a4026, 2.2);
+    const hemi = new THREE.HemisphereLight(0x9fc6d8, 0x6a4a2a, 2.4);
     scene.add(hemi);
 
     // Key: low warm sun through the canopy, and the only shadow caster.
-    const dir = new THREE.DirectionalLight(0xffc98a, 4.2);
+    const dir = new THREE.DirectionalLight(0xffb877, 5.4);
     dir.position.set(-14, 13, 16);
     dir.castShadow = true;
     dir.shadow.mapSize.set(1024, 1024);
@@ -1052,7 +1063,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     scene.add(dir.target);
 
     // Cool rim from behind: separates the figures from the dark forest.
-    const rim = new THREE.DirectionalLight(0x8fb6ff, 3.0);
+    const rim = new THREE.DirectionalLight(0x74b0e0, 2.8);
     rim.position.set(9, 7, -20);
     scene.add(rim);
 
@@ -1129,14 +1140,16 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         '  c.g = texture2D(tDiffuse, vUv).g;',
         '  c.b = texture2D(tDiffuse, vUv - dir * fringe).b;',
         '  float lum = dot(c, vec3(0.299, 0.587, 0.114));',
-        '  vec3 shadowTint = vec3(0.17, 0.34, 0.40);',
-        '  vec3 highTint = vec3(1.06, 0.92, 0.74);',
-        '  c = mix(c * shadowTint * 2.4, c * highTint, smoothstep(0.18, 0.72, lum));',
+        '  vec3 shadowTint = vec3(0.22, 0.42, 0.48);',
+        '  vec3 highTint = vec3(1.14, 0.98, 0.76);',
+        '  c = mix(c * shadowTint * 2.5, c * highTint, smoothstep(0.14, 0.68, lum));',
+        '  float grey = dot(c, vec3(0.333));',
+        '  c = mix(vec3(grey), c, 1.07);',
         '  c = floor(c * 30.0) / 30.0;',
         '  float d = distance(vUv, vec2(0.5, 0.52));',
         '  c *= mix(1.0, smoothstep(0.98, 0.30, d), uVig * 0.26);',
         '  c = pow(c, vec3(0.88));',
-        '  c *= 1.60;',
+        '  c *= 1.55;',
         '  c += vec3(0.020, 0.013, 0.006);',
         '  float g = hash(vUv * 1024.0 + uTime) - 0.5;',
         '  c += g * 0.022;',
@@ -1271,6 +1284,30 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
          'transformed.z += (w2 * 1.4) * smoothstep(0.0, 1.0, position.y);'].join('\n')
       );
     };
+    // Leaf-cluster texture: scattered leaf shapes with alpha so foliage masses read as leaves, not boulders
+    const folTex = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 512;
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, 512, 512);
+      for (let i = 0; i < 420; i++) {
+        const x = Math.random() * 512, y = Math.random() * 512;
+        const w = 16 + Math.random() * 30, h = w * (0.42 + Math.random() * 0.4);
+        const a = Math.random() * Math.PI;
+        const l = 0.55 + Math.random() * 0.45;
+        g.save(); g.translate(x, y); g.rotate(a);
+        g.fillStyle = `rgba(${Math.round(90 * l)},${Math.round(150 * l)},${Math.round(78 * l)},1)`;
+        g.beginPath(); g.ellipse(0, 0, w * 0.5, h * 0.5, 0, 0, 6.2832); g.fill();
+        g.restore();
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2);
+      return t;
+    })();
+    const folMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff, map: folTex, alphaTest: 0.55, side: THREE.DoubleSide,
+      roughness: 0.95, flatShading: true
+    });
+    folMat.onBeforeCompile = leafMat.onBeforeCompile;
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 0.95 });
 
     // 3 broken chariot wheels (torus + 10 spokes + hub, tilted)
@@ -1506,6 +1543,58 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       pts.frustumCulled = false;
       scene.add(pts);
       leafSystem = { pts, pos, ph, N };
+    }
+
+    // Foliage in layers: canopy masses overhead, mid-ground masses, undergrowth near the floor
+    {
+      const blob = new THREE.IcosahedronGeometry(1, 2);
+      {
+        const bp = blob.attributes.position;
+        for (let i = 0; i < bp.count; i++) {
+          const k = 0.72 + rng() * 0.56;
+          bp.setXYZ(i, bp.getX(i) * k, bp.getY(i) * k, bp.getZ(i) * k);
+        }
+        blob.computeVertexNormals();
+      }
+      const canopyIM = new THREE.InstancedMesh(blob, folMat, 90);
+      const midIM = new THREE.InstancedMesh(blob, folMat, 120);
+      const underIM = new THREE.InstancedMesh(blob, folMat, 150);
+      const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), vv = new THREE.Vector3(), ss = new THREE.Vector3();
+      for (let i = 0; i < 90; i++) {
+        const a = rng() * Math.PI * 2, r = 11 + rng() * 23;
+        const sc = 3.2 + rng() * 3.4;
+        mm.compose(vv.set(Math.cos(a) * r, 12 + rng() * 8, Math.sin(a) * r),
+          qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
+          ss.set(sc * 1.3, sc * 0.65, sc * 1.25));
+        canopyIM.setMatrixAt(i, mm);
+      }
+      for (let i = 0; i < 120; i++) {
+        const a = rng() * Math.PI * 2, r = 11 + rng() * 24;
+        const sc = 1.2 + rng() * 1.9;
+        mm.compose(vv.set(Math.cos(a) * r, 3.4 + rng() * 5.0, Math.sin(a) * r),
+          qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
+          ss.set(sc * 1.35, sc * 0.8, sc * 1.3));
+        midIM.setMatrixAt(i, mm);
+      }
+      for (let i = 0; i < 150; i++) {
+        const a = rng() * Math.PI * 2, r = 6.5 + rng() * 14;
+        const sc = 0.35 + rng() * 0.7;
+        mm.compose(vv.set(Math.cos(a) * r, sc * 0.55, Math.sin(a) * r),
+          qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
+          ss.set(sc * 1.4, sc * 0.9, sc * 1.3));
+        underIM.setMatrixAt(i, mm);
+      }
+      canopyIM.instanceMatrix.needsUpdate = midIM.instanceMatrix.needsUpdate = underIM.instanceMatrix.needsUpdate = true;
+      const cvar = new THREE.Color();
+      for (const m of [canopyIM, midIM, underIM]) {
+        m.castShadow = false; m.receiveShadow = false;
+        for (let i = 0; i < m.count; i++) {
+          const h = 0.27 + rng() * 0.10, sat = 0.22 + rng() * 0.24, lig = 0.075 + rng() * 0.11;
+          m.setColorAt(i, cvar.setHSL(h, sat, lig));
+        }
+        m.instanceColor.needsUpdate = true;
+        debrisGroup.add(m);
+      }
     }
 
     // Rocks scattered around
@@ -1838,7 +1927,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   // Hunched, heavy, horned: dark red hide, iron plate with rivets, ragged kilt,
   // clawed hands, a spiked mace. Parts are merged per material so a wave stays cheap.
   function buildEnemyPool(shadowGeo, shadowTex) {
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0x8a3d33, roughness: 0.62 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0x6e3229, roughness: 0.62 });
     const skinDarkMat = new THREE.MeshStandardMaterial({ color: 0x6d2b25, roughness: 0.66 });
     const armorMat = new THREE.MeshStandardMaterial({ color: 0x54524d, roughness: 0.36, metalness: 0.72 });
     const kiltMat = new THREE.MeshStandardMaterial({ color: 0x3f3a2b, roughness: 0.94 });
@@ -2919,14 +3008,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     ramaModel.rotation.set(0, 0.15, 0);
     if (!ramaModel.userData.cel) {
       celify(ramaModel, { outlineScale: 1.012 });
-      ramaModel.traverse((o) => { if (o.isMesh && o.material && o.material.color) o.material.color.multiplyScalar(0.72); });
+      ramaModel.traverse((o) => { if (o.isMesh && o.material && o.material.color) o.material.color.setHex(0x8f6146); });
       ramaModel.userData.cel = true;
     }
     poseArcher(drawPhase);
     if (!ramaModel.userData.clothes) {
       const rampT = api._ramp || makeRampTexture();
-      const cloth = new THREE.MeshToonMaterial({ color: 0x7d5a30, gradientMap: rampT, side: THREE.DoubleSide });
-      const dark = new THREE.MeshToonMaterial({ color: 0x5c4326, gradientMap: rampT, side: THREE.DoubleSide });
+      const cloth = new THREE.MeshToonMaterial({ color: 0x6d5228, gradientMap: rampT, side: THREE.DoubleSide });
+      const dark = new THREE.MeshToonMaterial({ color: 0x43301c, gradientMap: rampT, side: THREE.DoubleSide });
       const g = new THREE.Group();
       cloth.onBeforeCompile = (sh) => {
         sh.uniforms.uTime = { value: 0 };
