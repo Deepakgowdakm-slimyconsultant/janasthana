@@ -215,6 +215,14 @@
     transition: width 0.14s ease-out;
   }
 
+  #vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3;
+    background: radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 40%, rgba(6,8,5,0.62) 100%);
+  }
+
   #agniBtn {
     position: absolute;
     right: max(18px, env(safe-area-inset-right));
@@ -408,6 +416,7 @@
     <div class="hp-meta"><span>RAMA</span><span id="hpText">100</span></div>
     <div class="hp-track"><div id="hpFill"></div></div>
   </div>
+  <div id="vignette"></div>
   <div id="agniBtn" class="ready" role="button" aria-label="Agni Astra">
     <div id="agniSweep"></div>
     <div class="agni-inner">
@@ -467,8 +476,8 @@ import * as THREE from 'three';
 
   // Constants & exact sampled palette
   const PAL = {
-    ramaSkin: 0x6b462f,
-    ramaDhoti: 0x9a6f3c,
+    ramaSkin: 0x7b5236,
+    ramaDhoti: 0xa87c45,
     ramaSash: 0x6f4f33,
     ramaLocks: 0x241a13,
     ramaBracer: 0x4a3524,
@@ -649,7 +658,7 @@ import * as THREE from 'three';
 
   // Ground seamless 512x512 procedural texture
   function createGroundTexture() {
-    const size = 512;
+    const size = 1024;
     const c = document.createElement('canvas');
     c.width = size;
     c.height = size;
@@ -692,11 +701,12 @@ import * as THREE from 'three';
         const n2 = periodicNoise(x, y, 16, 23);
         const n3 = periodicNoise(x, y, 48, 37);
         const blend = Math.min(1, Math.max(0, n1 * 0.52 + n2 * 0.32 + n3 * 0.16));
-        const grit = (rng() - 0.5) * 14;
+        const grit = (rng() - 0.5) * 26;
+        const patch = (periodicNoise(x, y, 3, 71) - 0.5) * 40;
         const idx = (y * size + x) * 4;
-        data[idx] = Math.min(255, Math.max(0, dirt[0] * (1 - blend) + ash[0] * blend + grit));
-        data[idx + 1] = Math.min(255, Math.max(0, dirt[1] * (1 - blend) + ash[1] * blend + grit));
-        data[idx + 2] = Math.min(255, Math.max(0, dirt[2] * (1 - blend) + ash[2] * blend + grit));
+        data[idx] = Math.min(255, Math.max(0, dirt[0] * (1 - blend) + ash[0] * blend + grit + patch));
+        data[idx + 1] = Math.min(255, Math.max(0, dirt[1] * (1 - blend) + ash[1] * blend + grit + patch));
+        data[idx + 2] = Math.min(255, Math.max(0, dirt[2] * (1 - blend) + ash[2] * blend + grit + patch));
         data[idx + 3] = 255;
       }
     }
@@ -716,7 +726,7 @@ import * as THREE from 'three';
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(45, 45);
+    tex.repeat.set(70, 70);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }
@@ -761,8 +771,9 @@ import * as THREE from 'three';
   }
 
   // Main Three.js setup inside try/catch
-  let renderer, scene, camera, agniLight;
+  let renderer, scene, camera, agniLight, ramaTorch;
   let backdropMat;
+  let groundTexRef = null;
   let ramaGroup, ramaTorsoGroup, ramaLeftLeg, ramaLeftShin, ramaRightLeg, ramaRightShin, ramaLeftArm, ramaRightArm, ramaShadow;
   let agniRingMesh, agniRingMat, agniGlowMesh, agniGlowMat;
 
@@ -772,33 +783,38 @@ import * as THREE from 'three';
   const tmpVecA = new THREE.Vector3();
   const tmpVecB = new THREE.Vector3();
   const tmpVecC = new THREE.Vector3();
-  const camTarget = new THREE.Vector3(0, 0.6, -2);
-  const camDesired = new THREE.Vector3(0, 10, 13);
+  const camTarget = new THREE.Vector3(-0.4, 1.25, -10.0);
+  const camDesired = new THREE.Vector3(0, 5.6, 9.2);
 
   function initScene() {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.32;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = false;
 
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b100b);
-    scene.fog = new THREE.FogExp2(PAL.fogHex, 0.0145);
+    scene.background = new THREE.Color(0x0e140f);
+    scene.fog = new THREE.FogExp2(0x1e2719, 0.0062);
 
-    camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.3, 300);
-    camera.position.set(0, 10, 13);
+    camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.3, 300);
+    camera.position.set(2.4, 5.6, 9.2);
     camera.lookAt(camTarget);
 
     // Lighting
-    const hemi = new THREE.HemisphereLight(PAL.skyHemi, PAL.groundHemi, 1.05);
+    const hemi = new THREE.HemisphereLight(0x53664f, 0x2a2118, 1.9);
     scene.add(hemi);
 
-    const dir = new THREE.DirectionalLight(PAL.dirLight, 1.2);
-    dir.position.set(-24, 34, 18);
+    const dir = new THREE.DirectionalLight(PAL.dirLight, 2.4);
+    dir.position.set(-24, 40, 18);
     scene.add(dir);
+
+    // A warm light that travels with Rama so the player reads against the dark field.
+    ramaTorch = new THREE.PointLight(0xffc07a, 7.0, 24, 1.4);
+    ramaTorch.position.set(-2.2, 4.4, 2.8);
+    scene.add(ramaTorch);
 
     // Pre-added dynamic light for AGNI burst (zero runtime shader compile)
     agniLight = new THREE.PointLight(0xff7a2a, 0, 22, 1.6);
@@ -806,7 +822,7 @@ import * as THREE from 'three';
     scene.add(agniLight);
 
     // Ground: 220x220 plane with radial darkening via vertex colors
-    const groundGeo = new THREE.PlaneGeometry(220, 220, 48, 48);
+    const groundGeo = new THREE.PlaneGeometry(150, 150, 64, 64);
     groundGeo.rotateX(-Math.PI / 2);
     const posAttr = groundGeo.attributes.position;
     const gColors = new Float32Array(posAttr.count * 3);
@@ -815,7 +831,7 @@ import * as THREE from 'three';
       const gx = posAttr.getX(i);
       const gz = posAttr.getZ(i);
       const dist = Math.hypot(gx, gz);
-      const t = Math.min(1, Math.max(0, (dist - 48) / 58));
+      const t = Math.min(1, Math.max(0, (dist - 34) / 40));
       const s = t * t * (3 - 2 * t);
       gColors[i * 3] = 1 * (1 - s) + edgeColor.r * s * 0.9;
       gColors[i * 3 + 1] = 1 * (1 - s) + edgeColor.g * s * 0.9;
@@ -825,8 +841,10 @@ import * as THREE from 'three';
 
     const groundTex = createGroundTexture();
     groundTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    groundTexRef = groundTex;
     const groundMat = new THREE.MeshStandardMaterial({
       map: groundTex,
+      color: 0xbfb3a6,
       vertexColors: true,
       roughness: 0.96,
       metalness: 0.02
@@ -836,7 +854,7 @@ import * as THREE from 'three';
 
     // Backdrop: open-ended cylinder radius 130, height 80, rendered from inside
     // Seam at theta = 0 (+Z, behind start position)
-    const backdropGeo = new THREE.CylinderGeometry(130, 130, 80, 48, 4, true);
+    const backdropGeo = new THREE.CylinderGeometry(72, 72, 64, 64, 4, true);
     const bPos = backdropGeo.attributes.position;
     const bColors = new Float32Array(bPos.count * 3);
     const fogC = new THREE.Color(PAL.fogHex);
@@ -863,10 +881,10 @@ import * as THREE from 'three';
     backdropMat = new THREE.MeshBasicMaterial({
       side: THREE.BackSide,
       vertexColors: true,
-      fog: false
+      fog: true
     });
     const backdrop = new THREE.Mesh(backdropGeo, backdropMat);
-    backdrop.position.y = 28;
+    backdrop.position.y = 20;
     scene.add(backdrop);
 
     const shadowTex = createShadowTexture();
@@ -927,7 +945,7 @@ import * as THREE from 'three';
     function pickPoint(minR, maxR) {
       for (let tries = 0; tries < 20; tries++) {
         const angle = rng() * Math.PI * 2;
-        const dist = minR + Math.sqrt(rng()) * (maxR - minR);
+        const dist = minR + Math.sqrt(rng()) * (Math.min(maxR, 26) - minR);
         const x = Math.cos(angle) * dist;
         const z = Math.sin(angle) * dist;
         if (Math.hypot(x, z) >= 6.0) return { x, z };
@@ -1270,54 +1288,61 @@ import * as THREE from 'three';
   }
 
   function buildEnemyPool(shadowGeo, shadowTex) {
-    // Shared geometries for all rakshasas (built once)
-    const kiltGeo = new THREE.CylinderGeometry(0.24, 0.34, 0.52, 10);
-    const torsoGeo = new THREE.CylinderGeometry(0.28, 0.22, 0.62, 10);
-
-    // Merged chest plate + 2 shoulder plates in iron
-    const chestPart = new THREE.BoxGeometry(0.56, 0.52, 0.42);
-    chestPart.translate(0, 0.34, 0);
-    const lShoulderPart = new THREE.SphereGeometry(0.18, 8, 6);
-    lShoulderPart.scale(1.15, 0.78, 1.0);
-    lShoulderPart.translate(-0.34, 0.54, 0);
-    const rShoulderPart = new THREE.SphereGeometry(0.18, 8, 6);
-    rShoulderPart.scale(1.15, 0.78, 1.0);
-    rShoulderPart.translate(0.34, 0.54, 0);
-    const armorGeo = mergeGeometries([chestPart, lShoulderPart, rShoulderPart]);
-
-    // Head (~2.2m total height)
-    const headGeo = new THREE.SphereGeometry(0.185, 10, 9);
-    headGeo.scale(1.04, 1.15, 1.02);
-
-    // Merged ember eyes (facing -Z)
-    const lEye = new THREE.SphereGeometry(0.032, 6, 6);
-    lEye.translate(-0.072, 0.02, -0.172);
-    const rEye = new THREE.SphereGeometry(0.032, 6, 6);
-    rEye.translate(0.072, 0.02, -0.172);
-    const eyesGeo = mergeGeometries([lEye, rEye]);
-
-    // Merged small fangs
-    const lFang = new THREE.ConeGeometry(0.02, 0.075, 5);
-    lFang.translate(-0.058, -0.105, -0.175);
-    const rFang = new THREE.ConeGeometry(0.02, 0.075, 5);
-    rFang.translate(0.058, -0.105, -0.175);
-    const fangsGeo = mergeGeometries([lFang, rFang]);
-
-    // Merged leg (thigh + shin)
+    // A rakshasa is a broad, heavy humanoid: dark red skin, iron chest and shoulders,
+    // a ragged kilt, a mace in the right hand. Built from primitives, shared across the pool.
     const legThigh = new THREE.CylinderGeometry(0.105, 0.088, 0.52, 7);
     legThigh.translate(0, -0.26, 0);
     const legShin = new THREE.CylinderGeometry(0.084, 0.068, 0.50, 7);
-    legShin.translate(0, -0.75, 0);
+    legShin.translate(0, -0.78, 0);
     const legGeo = mergeGeometries([legThigh, legShin]);
 
-    // Arm
-    const armUpper = new THREE.CylinderGeometry(0.088, 0.075, 0.36, 7);
-    armUpper.translate(0, -0.18, 0);
-    const armLower = new THREE.CylinderGeometry(0.072, 0.058, 0.34, 7);
-    armLower.translate(0, -0.50, 0);
+    const kiltGeo = new THREE.CylinderGeometry(0.29, 0.37, 0.50, 10);
+    kiltGeo.translate(0, 0.25, 0);
+
+    const torsoGeo = new THREE.CylinderGeometry(0.30, 0.34, 0.52, 10);
+    torsoGeo.translate(0, 0.26, 0);
+
+    // Chest plate and two shoulder caps in iron, merged into one draw.
+    const chestPart = new THREE.BoxGeometry(0.62, 0.44, 0.46);
+    chestPart.translate(0, 0.30, 0);
+    const lShoulderPart = new THREE.SphereGeometry(0.13, 8, 6);
+    lShoulderPart.scale(1.15, 0.8, 1.05);
+    lShoulderPart.translate(-0.37, 0.50, 0);
+    const rShoulderPart = new THREE.SphereGeometry(0.13, 8, 6);
+    rShoulderPart.scale(1.15, 0.8, 1.05);
+    rShoulderPart.translate(0.37, 0.50, 0);
+    const armorGeo = mergeGeometries([chestPart, lShoulderPart, rShoulderPart]);
+
+    const neckGeo = new THREE.CylinderGeometry(0.078, 0.088, 0.12, 8);
+    neckGeo.translate(0, 0.58, 0);
+
+    const headGeo = new THREE.SphereGeometry(0.205, 12, 10);
+    headGeo.scale(1.0, 1.08, 1.0);
+    headGeo.translate(0, 0.74, 0);
+
+    // Ember eyes and fangs, facing -Z
+    const eyeL = new THREE.SphereGeometry(0.034, 8, 6);
+    eyeL.translate(-0.075, 0.76, -0.175);
+    const eyeR = new THREE.SphereGeometry(0.034, 8, 6);
+    eyeR.translate(0.075, 0.76, -0.175);
+    const eyesGeo = mergeGeometries([eyeL, eyeR]);
+
+    const fangL = new THREE.ConeGeometry(0.019, 0.075, 5);
+    fangL.rotateX(Math.PI);
+    fangL.translate(-0.055, 0.665, -0.165);
+    const fangR = new THREE.ConeGeometry(0.019, 0.075, 5);
+    fangR.rotateX(Math.PI);
+    fangR.translate(0.055, 0.665, -0.165);
+    const fangsGeo = mergeGeometries([fangL, fangR]);
+
+    // Arm hanging from the shoulder pivot
+    const armUpper = new THREE.CylinderGeometry(0.082, 0.070, 0.40, 7);
+    armUpper.translate(0, -0.20, 0);
+    const armLower = new THREE.CylinderGeometry(0.068, 0.055, 0.36, 7);
+    armLower.translate(0, -0.55, 0);
     const armGeo = mergeGeometries([armUpper, armLower]);
 
-    // Spiked mace merged into one geometry
+    // Spiked mace, held point-down from the right hand
     const maceParts = [];
     const shaft = new THREE.CylinderGeometry(0.028, 0.024, 0.88, 6);
     shaft.rotateX(Math.PI / 2);
@@ -1326,9 +1351,7 @@ import * as THREE from 'three';
     const maceBall = new THREE.SphereGeometry(0.125, 8, 7);
     maceBall.translate(0, 0, -0.82);
     maceParts.push(maceBall);
-    const spikeDirs = [
-      [0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, -1]
-    ];
+    const spikeDirs = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, -1]];
     for (let s = 0; s < spikeDirs.length; s++) {
       const sp = new THREE.ConeGeometry(0.032, 0.11, 5);
       const d = spikeDirs[s];
@@ -1341,9 +1364,8 @@ import * as THREE from 'three';
     }
     const maceGeo = mergeGeometries(maceParts);
 
-    // Shared opaque materials for alive enemies
-    const sharedSkinMat = new THREE.MeshStandardMaterial({ color: PAL.rakSkin, roughness: 0.78 });
-    const sharedArmorMat = new THREE.MeshStandardMaterial({ color: PAL.rakArmor, roughness: 0.48, metalness: 0.62 });
+    const sharedSkinMat = new THREE.MeshStandardMaterial({ color: PAL.rakSkin, roughness: 0.72 });
+    const sharedArmorMat = new THREE.MeshStandardMaterial({ color: PAL.rakArmor, roughness: 0.42, metalness: 0.65 });
     const sharedKiltMat = new THREE.MeshStandardMaterial({ color: PAL.rakKilt, roughness: 0.92 });
     const sharedEyeMat = new THREE.MeshBasicMaterial({ color: PAL.rakEyes });
     const sharedFangMat = new THREE.MeshStandardMaterial({ color: 0xe6dbc4, roughness: 0.55 });
@@ -1359,10 +1381,9 @@ import * as THREE from 'three';
       root.visible = false;
       scene.add(root);
 
-      // Per-slot fade materials (used only when dying so alive enemies stay opaque)
       const fadeMats = {
-        skin: new THREE.MeshStandardMaterial({ color: PAL.rakSkin, roughness: 0.78, transparent: true, opacity: 1 }),
-        armor: new THREE.MeshStandardMaterial({ color: PAL.rakArmor, roughness: 0.48, metalness: 0.62, transparent: true, opacity: 1 }),
+        skin: new THREE.MeshStandardMaterial({ color: PAL.rakSkin, roughness: 0.72, transparent: true, opacity: 1 }),
+        armor: new THREE.MeshStandardMaterial({ color: PAL.rakArmor, roughness: 0.42, metalness: 0.65, transparent: true, opacity: 1 }),
         kilt: new THREE.MeshStandardMaterial({ color: PAL.rakKilt, roughness: 0.92, transparent: true, opacity: 1 }),
         eye: new THREE.MeshBasicMaterial({ color: PAL.rakEyes, transparent: true, opacity: 1 }),
         fang: new THREE.MeshStandardMaterial({ color: 0xe6dbc4, roughness: 0.55, transparent: true, opacity: 1 }),
@@ -1378,15 +1399,15 @@ import * as THREE from 'three';
       root.add(bodyPivot);
 
       const leftLeg = new THREE.Mesh(legGeo, sharedSkinMat);
-      leftLeg.position.set(-0.145, 1.0, 0);
+      leftLeg.position.set(-0.16, 1.02, 0);
       bodyPivot.add(leftLeg);
 
       const rightLeg = new THREE.Mesh(legGeo, sharedSkinMat);
-      rightLeg.position.set(0.145, 1.0, 0);
+      rightLeg.position.set(0.16, 1.02, 0);
       bodyPivot.add(rightLeg);
 
       const kiltMesh = new THREE.Mesh(kiltGeo, sharedKiltMat);
-      kiltMesh.position.y = 0.88;
+      kiltMesh.position.y = 0.86;
       bodyPivot.add(kiltMesh);
 
       const torsoGroup = new THREE.Group();
@@ -1394,35 +1415,37 @@ import * as THREE from 'three';
       bodyPivot.add(torsoGroup);
 
       const torsoMesh = new THREE.Mesh(torsoGeo, sharedSkinMat);
-      torsoMesh.position.y = 0.31;
       torsoGroup.add(torsoMesh);
 
       const armorMesh = new THREE.Mesh(armorGeo, sharedArmorMat);
       torsoGroup.add(armorMesh);
 
+      const neckMesh = new THREE.Mesh(neckGeo, sharedSkinMat);
+      torsoGroup.add(neckMesh);
+
       const headMesh = new THREE.Mesh(headGeo, sharedSkinMat);
-      headMesh.position.y = 0.88;
       torsoGroup.add(headMesh);
 
       const eyesMesh = new THREE.Mesh(eyesGeo, sharedEyeMat);
-      eyesMesh.position.y = 0.88;
       torsoGroup.add(eyesMesh);
 
       const fangsMesh = new THREE.Mesh(fangsGeo, sharedFangMat);
-      fangsMesh.position.y = 0.88;
       torsoGroup.add(fangsMesh);
 
       const leftArm = new THREE.Mesh(armGeo, sharedSkinMat);
-      leftArm.position.set(-0.36, 0.52, 0);
+      leftArm.position.set(-0.39, 0.46, 0);
+      leftArm.rotation.z = 0.10;
       torsoGroup.add(leftArm);
 
       const rightArmPivot = new THREE.Group();
-      rightArmPivot.position.set(0.36, 0.52, 0);
+      rightArmPivot.position.set(0.39, 0.46, 0);
+      rightArmPivot.rotation.z = -0.10;
       const rightArmMesh = new THREE.Mesh(armGeo, sharedSkinMat);
       rightArmPivot.add(rightArmMesh);
 
       const maceMesh = new THREE.Mesh(maceGeo, sharedArmorMat);
-      maceMesh.position.set(0, -0.66, 0);
+      maceMesh.position.set(0, -0.62, 0);
+      maceMesh.rotation.x = -0.5;
       rightArmPivot.add(maceMesh);
       torsoGroup.add(rightArmPivot);
 
@@ -1445,7 +1468,7 @@ import * as THREE from 'three';
         leftArm,
         rightArmPivot,
         shadowMesh,
-        skinMeshes: [leftLeg, rightLeg, torsoMesh, headMesh, leftArm, rightArmMesh],
+        skinMeshes: [leftLeg, rightLeg, torsoMesh, neckMesh, headMesh, leftArm, rightArmMesh],
         armorMeshes: [armorMesh, maceMesh],
         kiltMesh,
         eyesMesh,
@@ -1462,6 +1485,7 @@ import * as THREE from 'three';
       });
     }
   }
+
 
   function setEnemyMaterials(e, useFade) {
     const m = useFade ? e.fadeMats : e.sharedMats;
@@ -1572,8 +1596,9 @@ import * as THREE from 'three';
     for (let i = 0; i < enemyPool.length; i++) {
       const e = enemyPool[i];
       if (e.active) continue;
-      const ang = Math.random() * Math.PI * 2;
-      const dist = 26 + Math.random() * 8;
+      // Spawn into the arc the camera is looking at, so a portrait phone sees the wave coming.
+      const ang = -Math.PI / 2 + (Math.random() - 0.5) * (Math.PI * 0.62);
+      const dist = 11 + Math.random() * 7;
       e.x = ramaPos.x + Math.cos(ang) * dist;
       e.z = ramaPos.z + Math.sin(ang) * dist;
       e.active = true;
@@ -1712,8 +1737,8 @@ import * as THREE from 'three';
     ramaWalkPhase = 0;
     ramaGroup.position.set(0, 0, 0);
     ramaGroup.rotation.y = 0;
-    camTarget.set(0, 0.6, -2);
-    camera.position.set(0, 10, 13);
+    camTarget.set(-0.4, 1.25, -10.0);
+    camera.position.set(2.4, 5.6, 9.2);
     camera.lookAt(camTarget);
 
     agniRingMesh.visible = false;
@@ -1990,9 +2015,10 @@ import * as THREE from 'three';
 
     // Camera damped follow (fixed north-up orientation)
     const followT = 1 - Math.exp(-8 * dt);
-    camDesired.set(ramaPos.x, 10, ramaPos.z + 13);
+    camDesired.set(ramaPos.x + 2.4, 5.6, ramaPos.z + 9.2);
     camera.position.lerp(camDesired, followT);
-    tmpVecA.set(ramaPos.x, 0.5, ramaPos.z - 2);
+    ramaTorch.position.set(ramaPos.x - 2.2, 4.4, ramaPos.z + 2.8);
+    tmpVecA.set(ramaPos.x - 0.4, 1.25, ramaPos.z - 10.0);
     camTarget.lerp(tmpVecA, followT);
     camera.lookAt(camTarget);
 
@@ -2228,7 +2254,8 @@ import * as THREE from 'three';
         const forestTex = new THREE.Texture(forestRes.img);
         forestTex.colorSpace = THREE.SRGBColorSpace;
         forestTex.wrapS = THREE.RepeatWrapping;
-        forestTex.repeat.set(-1, 1);
+        forestTex.wrapT = THREE.ClampToEdgeWrapping;
+        forestTex.repeat.set(-2, 1);
         forestTex.offset.set(1, 0);
         forestTex.needsUpdate = true;
         backdropMat.map = forestTex;
@@ -2240,6 +2267,34 @@ import * as THREE from 'three';
 
       if (battleRes.ok) {
         titleBg.src = BATTLEFIELD_URL;
+        // Work the battlefield sheet into the ground material: the dirt, ash, splintered
+        // wood and torn cloth of the sheet become the tonal ground of the field itself.
+        if (groundTexRef && groundTexRef.image) {
+          const gcv = groundTexRef.image;
+          const gctx = gcv.getContext('2d');
+          try {
+            const w = gcv.width;
+            // Mask the sheet into the middle of the tile so the tile edges stay seamless.
+            const tmp = document.createElement('canvas');
+            tmp.width = w; tmp.height = w;
+            const tctx = tmp.getContext('2d');
+            tctx.filter = 'blur(6px)';
+            tctx.drawImage(battleRes.img, 500, 620, 1600, 780, 0, 0, w, w);
+            tctx.filter = 'none';
+            tctx.globalCompositeOperation = 'destination-in';
+            const grad = tctx.createRadialGradient(w / 2, w / 2, w * 0.06, w / 2, w / 2, w * 0.46);
+            grad.addColorStop(0, 'rgba(0,0,0,1)');
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            tctx.fillStyle = grad;
+            tctx.fillRect(0, 0, w, w);
+            gctx.save();
+            gctx.globalAlpha = 0.42;
+            gctx.globalCompositeOperation = 'overlay';
+            gctx.drawImage(tmp, 0, 0);
+            gctx.restore();
+            groundTexRef.needsUpdate = true;
+          } catch (e) { /* the procedural ground stands on its own */ }
+        }
       } else {
         titleBg.style.display = 'none';
       }
