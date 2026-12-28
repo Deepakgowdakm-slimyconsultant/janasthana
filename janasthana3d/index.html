@@ -844,6 +844,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     AUD.creak = creak; AUD.creakGain = creakG; AUD.creakBp = creakBp;
 
     AUD.releaseBuf = noiseBuf(0.35, false);
+    // Rama's voice line: dropped in as assets/audio/rama.wav, played on the release.
+    // Missing file is fine, the rest of the bed plays without it.
+    fetch('assets/audio/rama.wav')
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((buf) => (buf ? ctx.decodeAudioData(buf) : null))
+      .then((decoded) => { if (decoded) { AUD.voiceBuf = decoded; } })
+      .catch(() => {});
     return true;
   }
 
@@ -874,6 +881,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       tg.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
       thump.connect(tg); tg.connect(AUD.master);
       thump.start(t); thump.stop(t + 0.24);
+      if (AUD.voiceBuf) {
+        const vs = AUD.ctx.createBufferSource();
+        vs.buffer = AUD.voiceBuf;
+        const vg = AUD.ctx.createGain();
+        vg.gain.value = 0.75;
+        vs.connect(vg); vg.connect(AUD.master);
+        vs.start(t + 0.06);
+      }
     }
     AUD.prevCyc = cyc;
   }
