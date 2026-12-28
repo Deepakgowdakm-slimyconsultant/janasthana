@@ -3144,7 +3144,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     ramaModel.rotation.set(0, 0.15, 0);
     if (!ramaModel.userData.cel) {
       celify(ramaModel, { outlineScale: 1.012 });
-      ramaModel.traverse((o) => { if (o.isMesh && o.material && o.material.color) o.material.color.setHex(0x744d36); });
+      ramaModel.traverse((o) => { if (o.isMesh && o.material && o.material.color) o.material.color.setHex(0x7d563c); });
       ramaModel.userData.cel = true;
     }
     poseArcher(drawPhase);
@@ -3152,6 +3152,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       const rampT = api._ramp || makeRampTexture();
       const cloth = new THREE.MeshToonMaterial({ color: 0x6d5228, gradientMap: rampT, side: THREE.DoubleSide });
       const dark = new THREE.MeshToonMaterial({ color: 0x43301c, gradientMap: rampT, side: THREE.DoubleSide });
+      const gold = new THREE.MeshStandardMaterial({ color: 0xb98a3c, roughness: 0.45, metalness: 0.65 });
       const g = new THREE.Group();
       cloth.onBeforeCompile = (sh) => {
         sh.uniforms.uTime = { value: 0 };
@@ -3164,13 +3165,45 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
            'transformed.z += cos(uTime * 1.7 + position.x * 2.5) * 0.030 * sag;'].join('\n')
         );
       };
-      const dhoti = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.30, 0.66, 16, 1, true), cloth);
-      dhoti.position.y = 0.70;
+      // pleated dhoti: radial pleats that deepen toward the hem, so it is cloth and not a cone
+      const dgeo = new THREE.CylinderGeometry(0.205, 0.285, 0.54, 64, 8, true);
+      {
+        const pos = dgeo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+          const th = Math.atan2(z, x);
+          const drop = Math.min(1, Math.max(0, (0.27 - y) / 0.54));   // 0 at the waist, 1 at the hem
+          const pleat = 1 + (0.035 + 0.05 * drop) * Math.sin(th * 9.0);
+          const taper = 1 + 0.05 * drop;
+          pos.setXYZ(i, x * pleat * taper, y, z * pleat * taper);
+        }
+        dgeo.computeVertexNormals();
+      }
+      const dhoti = new THREE.Mesh(dgeo, cloth);
+      dhoti.position.y = 0.78;
       g.add(dhoti);
-      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.022, 6, 20), dark);
+      // hem band and a darker under-cloth so the leg line reads
+      const hem = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.014, 6, 40), dark);
+      hem.rotation.x = Math.PI / 2;
+      hem.position.y = 0.515;
+      g.add(hem);
+      const under = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.235, 0.28, 24, 1, true), dark);
+      under.position.y = 0.92;
+      g.add(under);
+      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.208, 0.024, 8, 26), dark);
       belt.rotation.x = Math.PI / 2;
       belt.position.y = 1.02;
       g.add(belt);
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.03), gold);
+      buckle.position.set(0, 1.02, 0.205);
+      g.add(buckle);
+      // a sash tail hanging at the hip, same wind so it moves with the dhoti
+      const tailGeo = new THREE.PlaneGeometry(0.13, 0.46, 2, 8);
+      tailGeo.translate(0, -0.23, 0);
+      const tail = new THREE.Mesh(tailGeo, cloth);
+      tail.position.set(0.155, 1.00, -0.10);
+      tail.rotation.set(0.12, 0.5, 0.10);
+      g.add(tail);
       const sashCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(-0.20, 1.44, 0.10),
         new THREE.Vector3(-0.06, 1.30, 0.17),
