@@ -2809,6 +2809,28 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
   let drawPhase = 0.0;
 
+  // Two-bone IK: place the hand at a target and the elbow on a pole, then aim the bones.
+  function ikArm(upper, lower, hand, targetWorld, poleWorld) {
+    if (!upper || !lower || !hand) return;
+    upper.updateWorldMatrix(true, false);
+    const S = new THREE.Vector3().setFromMatrixPosition(upper.matrixWorld);
+    const E = new THREE.Vector3().setFromMatrixPosition(lower.matrixWorld);
+    const H = new THREE.Vector3().setFromMatrixPosition(hand.matrixWorld);
+    const L1 = S.distanceTo(E), L2 = E.distanceTo(H);
+    const toT = targetWorld.clone().sub(S);
+    let d = toT.length();
+    d = Math.min(Math.max(d, Math.abs(L1 - L2) + 1e-3), L1 + L2 - 1e-3);
+    const dir = toT.normalize();
+    const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+    const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+    const base = S.clone().add(dir.clone().multiplyScalar(a));
+    const pole = poleWorld.clone().sub(S);
+    const perp = pole.sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
+    const elbow = base.add(perp.multiplyScalar(h));
+    aimBone(upper, elbow);
+    aimBone(lower, targetWorld);
+  }
+
   function poseArcher(draw) {
     const d = (draw === undefined) ? drawPhase : draw;
     if (!ramaModel || !ramaBones) return;
@@ -2819,15 +2841,22 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     if (b.spine_02) { b.spine_02.quaternion.copy(b.spine_02.userData.rest); b.spine_02.rotateY(0.10 + 0.05 * d); }
     if (b.spine_03) { b.spine_03.quaternion.copy(b.spine_03.userData.rest); b.spine_03.rotateY(0.12 + 0.06 * d); }
     // bow arm out to the left, straight
-    aimBone(b.upperarm_l, W(-0.50, 1.37, 0.12));
-    aimBone(b.lowerarm_l, W(-0.96, 1.33, 0.20));
-    // drawing arm: elbow out and back, hand pulled to the cheek as the draw comes on
-    aimBone(b.upperarm_r, W(0.42 - 0.06 * d, 1.41 + 0.02 * d, -0.05 + 0.02 * d));
-    aimBone(b.lowerarm_r, W(0.09 + 0.30 * (1 - d), 1.50 + 0.02 * (1 - d), 0.09 + 0.24 * (1 - d)));
+    // bow arm: hand out to the target, elbow low and back
+    ikArm(b.upperarm_r, b.lowerarm_r, b.hand_r, W(-0.56, 1.40, 0.30), W(-0.34, 1.02, -0.24));
+    // drawing arm: hand comes back to the jaw as the draw comes on, elbow out and high
+    const dx = -0.52 + 0.60 * d, dy = 1.30 + 0.30 * d, dz = 0.34 - 0.30 * d;
+    ikArm(b.upperarm_l, b.lowerarm_l, b.hand_l, W(dx, dy, dz), W(0.60, 1.34, -0.30));
     ramaModel.updateMatrixWorld(true);
-    // the string follows the drawing hand, and the arrow slides back with it
-    if (heroRig && heroRig.userData.stringLine && b.hand_r) {
+    // the bow sits in the bow hand, limbs vertical, arrow along the shot
+    if (heroRig && b.hand_r) {
       const hp = new THREE.Vector3().setFromMatrixPosition(b.hand_r.matrixWorld);
+      ramaModel.worldToLocal(hp);
+      heroRig.position.copy(hp).add(new THREE.Vector3(0, 0.02, 0.02));
+      heroRig.rotation.set(0, Math.PI / 2, 0);
+    }
+    // the string follows the drawing hand, and the arrow slides back with it
+    if (heroRig && heroRig.userData.stringLine && b.hand_l) {
+      const hp = new THREE.Vector3().setFromMatrixPosition(b.hand_l.matrixWorld);
       heroRig.worldToLocal(hp);
       const nock = new THREE.Vector3(hp.x * 0.35, hp.y * 0.35, Math.min(0.52, Math.max(0.05, hp.z + 0.30)));
       const pts = [];
@@ -2865,21 +2894,22 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       belt.rotation.x = Math.PI / 2;
       belt.position.y = 1.02;
       g.add(belt);
-      const sash = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.030, 8, 26), dark);
-      sash.position.set(0.0, 1.27, 0.02);
-      sash.rotation.set(1.25, 0.15, 1.05);
-      sash.scale.set(1.0, 1.0, 0.55);
+      const sashCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.20, 1.44, 0.10),
+        new THREE.Vector3(-0.06, 1.30, 0.17),
+        new THREE.Vector3(0.10, 1.14, 0.14),
+        new THREE.Vector3(0.19, 1.02, 0.04),
+        new THREE.Vector3(0.14, 1.00, -0.10)
+      ]);
+      const sash = new THREE.Mesh(new THREE.TubeGeometry(sashCurve, 26, 0.035, 8, false), dark);
       g.add(sash);
       g.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
       ramaModel.add(g);
       ramaModel.userData.clothes = g;
     }
     if (heroRig) {
-      const hand = ramaBones && ramaBones.hand_l;
-      if (hand && heroRig.parent !== hand) {
-        hand.add(heroRig);
-        heroRig.position.set(0.0, 0.0, 0.02);
-        heroRig.rotation.set(0, 0, -Math.PI / 2);
+      if (heroRig.parent !== ramaModel) {
+        ramaModel.add(heroRig);
         heroRig.scale.setScalar(0.9);
       }
       heroRig.visible = true;
