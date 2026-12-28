@@ -736,7 +736,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     }
     for (const e of (enemyPool || [])) if (e && e.root) celify(e.root, { outlineScale: 1.05 });
     // painted plates instead of a modelled forest: drop the instanced trees, keep the ground
-    scene.traverse((o) => { if (o.isInstancedMesh) o.visible = false; });
+    scene.traverse((o) => { if (o.isInstancedMesh) o.visible = true; });
   }
 
   function captureMode() {
@@ -961,6 +961,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   let ramaGroup, ramaTorsoGroup, ramaLeftLeg, ramaLeftShin, ramaRightLeg, ramaRightShin, ramaLeftArm, ramaRightArm, ramaShadow;
   let ramaElbowL, ramaElbowR, ramaBowSmall, heroRig = null;
   let ramaModel = null, ramaBones = null;
+  const windUniforms = [];
+  let leafSystem = null;
   let agniRingMesh, agniRingMat, agniGlowMesh, agniGlowMat;
 
   const arrowPool = [];
@@ -1244,6 +1246,18 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     const fletchMat = new THREE.MeshStandardMaterial({ color: 0xb7a88e, roughness: 0.9, side: THREE.DoubleSide });
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x423b36, roughness: 0.95 });
     const leafMat = new THREE.MeshStandardMaterial({ color: PAL.leaves, roughness: 0.92 });
+    leafMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = { value: 0 };
+      windUniforms.push(shader.uniforms.uTime);
+      shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        ['#include <begin_vertex>',
+         'float w = sin(uTime * 1.35 + position.x * 0.9 + position.z * 0.7) * 0.09;',
+         'float w2 = sin(uTime * 2.30 + position.y * 1.7) * 0.04;',
+         'transformed.x += (w + w2) * smoothstep(0.0, 1.0, position.y);',
+         'transformed.z += (w2 * 1.4) * smoothstep(0.0, 1.0, position.y);'].join('\n')
+      );
+    };
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 0.95 });
 
     // 3 broken chariot wheels (torus + 10 spokes + hub, tilted)
@@ -1426,6 +1440,37 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     crownIM.castShadow = false;
     debrisGroup.add(trunkIM);
     debrisGroup.add(crownIM);
+
+    // Leaves that detach and drift: a soft particle field around the clearing
+    {
+      const N = 320;
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(N * 3);
+      const ph = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        const a = rng() * Math.PI * 2, r = 2 + rng() * 26;
+        pos[i * 3] = Math.cos(a) * r;
+        pos[i * 3 + 1] = 0.4 + rng() * 7.5;
+        pos[i * 3 + 2] = Math.sin(a) * r;
+        ph[i] = rng() * 6.28;
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
+      const leafTex = (() => {
+        const c = document.createElement('canvas'); c.width = c.height = 32;
+        const g2 = c.getContext('2d');
+        g2.fillStyle = '#9a7a3e';
+        g2.beginPath(); g2.ellipse(16, 16, 6, 12, 0.6, 0, 6.29); g2.fill();
+        g2.fillStyle = '#6d5628';
+        g2.beginPath(); g2.ellipse(16, 16, 2, 10, 0.6, 0, 6.29); g2.fill();
+        return new THREE.CanvasTexture(c);
+      })();
+      const mat = new THREE.PointsMaterial({ size: 0.22, map: leafTex, transparent: true, depthWrite: false, opacity: 0.95, alphaTest: 0.2 });
+      const pts = new THREE.Points(geo, mat);
+      pts.frustumCulled = false;
+      scene.add(pts);
+      leafSystem = { pts, pos, ph, N };
+    }
 
     // Rocks scattered around
     const rockGeo = new THREE.DodecahedronGeometry(0.65, 0);
@@ -2396,6 +2441,20 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
   function animate(now) {
     requestAnimationFrame(animate);
+
+    const tsec = now * 0.001;
+    for (const u of windUniforms) u.value = tsec;
+    if (leafSystem) {
+      const lp = leafSystem.pos;
+      for (let i = 0; i < leafSystem.N; i++) {
+        const k = i * 3;
+        lp[k] += Math.sin(tsec * 0.9 + leafSystem.ph[i]) * 0.006 + 0.004;
+        lp[k + 1] -= 0.006 + Math.sin(tsec + leafSystem.ph[i]) * 0.002;
+        lp[k + 2] += Math.cos(tsec * 0.7 + leafSystem.ph[i]) * 0.005;
+        if (lp[k + 1] < 0.15) { lp[k + 1] = 7.5 + Math.random() * 1.5; }
+      }
+      leafSystem.pts.geometry.attributes.position.needsUpdate = true;
+    }
 
     if (!prevTime) prevTime = now;
     const rawDt = (now - prevTime) * 0.001;
