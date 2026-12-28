@@ -594,20 +594,20 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     // Rama at the centre: bow arm out, string drawn to the cheek, arrow nocked.
     ramaPos.x = 0; ramaPos.z = 0;
     ramaGroup.position.set(0, 0, 0);
-    ramaGroup.rotation.y = 0.34;
+    ramaGroup.rotation.y = 0.15;
     ramaTorsoGroup.position.y = 0.92;
-    ramaTorsoGroup.rotation.y = -0.10;
-    ramaTorsoGroup.rotation.z = 0.04;
+    ramaTorsoGroup.rotation.y = -0.45;
+    ramaTorsoGroup.rotation.z = 0.03;
     ramaLeftLeg.rotation.x = -0.16;
     ramaRightLeg.rotation.x = 0.20;
     ramaLeftShin.rotation.x = 0.14;
     ramaRightShin.rotation.x = -0.08;
     ramaLeftArm.rotation.order = 'YXZ';
-    ramaLeftArm.rotation.set(1.78, -0.43, 0);
-    ramaElbowL.rotation.set(0.06, 0, 0);
+    ramaLeftArm.rotation.set(1.82, 1.57, 0);
+    ramaElbowL.rotation.set(0.0, 0, 0);
     ramaRightArm.rotation.order = 'YXZ';
-    ramaRightArm.rotation.set(-0.55, -1.05, 0.30);
-    ramaElbowR.rotation.set(-2.05, 0, 0);
+    ramaRightArm.rotation.set(1.85, 1.57, 0);
+    ramaElbowR.rotation.set(0, 0, 0.95);
     if (ramaBowSmall) ramaBowSmall.visible = false;
     if (heroRig) heroRig.visible = true;
 
@@ -648,7 +648,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     }
     aliveCount = spots.length;
 
-    camera.fov = 40;
+    camera.fov = 36;
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     ramaTorch.position.set(-1.4, 3.2, 3.0);
@@ -659,14 +659,21 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
   function heroOrbit(angle, t) {
     if (!api.ready) return false;
     if (mode !== 'hero') hero();
-    const a = angle + Math.PI;
-    const R = 3.35 + Math.sin(angle * 0.5) * 0.22;
+    const a = angle;
+    const R = 3.15 + Math.sin(angle * 0.5) * 0.22;
     const y = 1.28 + Math.sin(angle * 0.5 + 1.1) * 0.10;
     camera.position.set(Math.sin(a) * R, y, Math.cos(a) * R);
     camTarget.set(0, 1.02, 0);
     camera.lookAt(camTarget);
     ramaTorsoGroup.position.y = 0.92 + Math.sin((t || 0) * 2.2) * 0.010;
     ramaTorch.position.set(Math.sin(angle) * 2.4, 3.0, Math.cos(angle) * 2.4);
+    return true;
+  }
+
+  function renderOnce(angle, t) {
+    heroOrbit(angle, t);
+    if (gradeShader) gradeShader.uniforms.uTime.value = t || 0;
+    if (composer) composer.render(); else renderer.render(scene, camera);
     return true;
   }
 
@@ -680,6 +687,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     },
     hero,
     heroOrbit,
+    renderOnce,
     state() {
       return {
         mode,
@@ -927,7 +935,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     scene.environment = envTexture;
     scene.environmentIntensity = 0.55;
     scene.background = new THREE.Color(0x0e140f);
-    scene.fog = new THREE.FogExp2(0x25301f, 0.0125);
+    scene.fog = new THREE.FogExp2(0x2a3424, 0.020);
 
     camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.3, 300);
     camera.position.set(2.2, 5.1, 8.7);
@@ -938,8 +946,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     scene.add(hemi);
 
     // Key: low warm sun through the canopy, and the only shadow caster.
-    const dir = new THREE.DirectionalLight(0xffd2a1, 3.4);
-    dir.position.set(-16, 22, 12);
+    const dir = new THREE.DirectionalLight(0xffe0bc, 3.9);
+    dir.position.set(-14, 13, 16);
     dir.castShadow = true;
     dir.shadow.mapSize.set(1024, 1024);
     dir.shadow.camera.left = -18;
@@ -954,8 +962,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     scene.add(dir.target);
 
     // Cool rim from behind: separates the figures from the dark forest.
-    const rim = new THREE.DirectionalLight(0x9ec8ff, 1.9);
-    rim.position.set(6, 9, -26);
+    const rim = new THREE.DirectionalLight(0x8fb6ff, 3.0);
+    rim.position.set(9, 7, -20);
     scene.add(rim);
 
     // A warm light that travels with Rama so the player reads against the dark field.
@@ -968,8 +976,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     const rimWarm = new THREE.DirectionalLight(0xffb070, 1.25);
     rimWarm.position.set(6, 3.2, -9);
     scene.add(rimWarm);
-    const fill = new THREE.DirectionalLight(0x6b7fa8, 0.55);
-    fill.position.set(-7, 2.4, -5);
+    const fill = new THREE.DirectionalLight(0x8fa6cc, 1.1);
+    fill.position.set(3, 3.4, 12);
     scene.add(fill);
 
     agniLight = new THREE.PointLight(0xff7a2a, 0, 22, 1.6);
@@ -1146,7 +1154,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     const fletchMat = new THREE.MeshStandardMaterial({ color: 0xb7a88e, roughness: 0.9, side: THREE.DoubleSide });
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x423b36, roughness: 0.95 });
     const leafMat = new THREE.MeshStandardMaterial({ color: PAL.leaves, roughness: 0.92 });
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x36281e, roughness: 0.95 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 0.95 });
 
     // 3 broken chariot wheels (torus + 10 spokes + hub, tilted)
     const wheelRimGeo = new THREE.TorusGeometry(0.95, 0.07, 8, 22);
@@ -1271,6 +1279,29 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
       debrisGroup.add(tree);
     }
 
+    // Low ground mist, so the floor recedes into atmosphere
+    const mistCanvas = document.createElement('canvas');
+    mistCanvas.width = mistCanvas.height = 128;
+    const mg = mistCanvas.getContext('2d');
+    const grad = mg.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(190,205,215,0.55)');
+    grad.addColorStop(0.55, 'rgba(150,170,185,0.22)');
+    grad.addColorStop(1, 'rgba(120,140,160,0)');
+    mg.fillStyle = grad;
+    mg.fillRect(0, 0, 128, 128);
+    const mistTex = new THREE.CanvasTexture(mistCanvas);
+    const mistMat = new THREE.MeshBasicMaterial({ map: mistTex, transparent: true, depthWrite: false, opacity: 0.5, color: 0xb8c8d4 });
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2 + rng() * 0.4;
+      const r = 4 + rng() * 26;
+      const w = 9 + rng() * 12;
+      const mist = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.45), mistMat);
+      mist.position.set(Math.cos(a) * r, 0.35 + rng() * 0.5, Math.sin(a) * r);
+      mist.rotation.x = -Math.PI / 2.35;
+      mist.rotation.z = rng() * 3;
+      debrisGroup.add(mist);
+    }
+
     // A real forest ring: instanced trunks and crowns in three bands of depth, all the way round.
     const ringTrunkGeo = new THREE.CylinderGeometry(0.16, 0.5, 1, 7);
     ringTrunkGeo.translate(0, 0.5, 0);
@@ -1326,7 +1357,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
   // matted locks in place of hair, bark cloth with folds, a recurve bow.
   function buildRama(shadowGeo, shadowTex) {
     const skinMat = new THREE.MeshStandardMaterial({ color: 0x8a5c3e, roughness: 0.58, metalness: 0.0 });
-    const clothMat = new THREE.MeshStandardMaterial({ color: 0xa87c45, roughness: 0.96, metalness: 0.0 });
+    const clothMat = new THREE.MeshStandardMaterial({ color: 0x8d6738, roughness: 0.96, metalness: 0.0 });
     const clothDarkMat = new THREE.MeshStandardMaterial({ color: 0x8b6538, roughness: 0.97 });
     const leatherMat = new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.82 });
     const hairMat = new THREE.MeshStandardMaterial({ color: 0x1d1510, roughness: 0.88 });
@@ -1378,16 +1409,16 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     ramaTorsoGroup.position.y = 0.92;
     ramaGroup.add(ramaTorsoGroup);
 
-    const pelvis = new THREE.Mesh(new THREE.CapsuleGeometry(0.125, 0.10, 4, 12), skinMat);
+    const pelvis = new THREE.Mesh(new THREE.CapsuleGeometry(0.108, 0.10, 4, 12), skinMat);
     pelvis.position.y = 0.04;
     ramaTorsoGroup.add(pelvis);
 
-    const abdomen = new THREE.Mesh(new THREE.CapsuleGeometry(0.118, 0.14, 4, 12), skinMat);
+    const abdomen = new THREE.Mesh(new THREE.CapsuleGeometry(0.104, 0.14, 4, 12), skinMat);
     abdomen.position.y = 0.18;
     ramaTorsoGroup.add(abdomen);
 
     const chestGeo = new THREE.SphereGeometry(0.155, 16, 12);
-    chestGeo.scale(1.30, 1.12, 0.86);
+    chestGeo.scale(1.16, 1.10, 0.80);
     const chest = new THREE.Mesh(chestGeo, skinMat);
     chest.position.set(0, 0.40, 0.005);
     ramaTorsoGroup.add(chest);
@@ -1488,7 +1519,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
       new THREE.Vector3(0.10, 0.26, 0.10),
       new THREE.Vector3(0.15, 0.10, 0.02)
     ]);
-    const sash = new THREE.Mesh(new THREE.TubeGeometry(sashCurve, 24, 0.042, 8, false), clothDarkMat);
+    const sash = new THREE.Mesh(new THREE.TubeGeometry(sashCurve, 24, 0.026, 8, false), clothDarkMat);
     ramaTorsoGroup.add(sash);
 
     // ---- arms
@@ -1574,7 +1605,9 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
     // ---- hero rig: full-size bow held out front, arrow nocked and drawn to the cheek
     heroRig = new THREE.Group();
-    heroRig.position.set(0.02, 0.58, -0.45);
+    heroRig.position.set(-0.75, 0.60, 0.0);
+    heroRig.rotation.y = -Math.PI / 2;
+    heroRig.scale.setScalar(0.85);
     heroRig.visible = false;
     const hBow = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, -0.62, 0),
@@ -1597,7 +1630,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     grip.position.set(0, 0, -0.145);
     heroRig.add(grip);
     // drawn string, pulled to the nock
-    const nock = new THREE.Vector3(0, 0.02, 0.30);
+    const nock = new THREE.Vector3(0, 0.02, 0.50);
     const stringPts = [];
     for (let i = 0; i <= 12; i++) {
       const t = i / 12;
@@ -1607,7 +1640,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
       new THREE.LineBasicMaterial({ color: 0xf0e6d2 })));
     // the arrow: shaft, iron head, fletching
     const arrow = new THREE.Group();
-    arrow.position.set(0, 0.02, 0);
+    arrow.position.set(0, 0.02, 0.20);
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1.18, 6), woodMat);
     shaft.rotation.x = Math.PI / 2;
     shaft.position.z = -0.29;
@@ -2301,6 +2334,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     if (!firstFrameLogged) {
       firstFrameLogged = true;
       api.ready = true;
+      if (location.hash.indexOf('hero') >= 0) setTimeout(hero, 60);
       console.log('janasthana3d ready');
     }
   }
