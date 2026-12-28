@@ -1,0 +1,26 @@
+Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+
+This licence covers the original artwork in `art/`, the original text in `story/` and the
+documentation in this repository, except where a file says otherwise.
+
+You are free to:
+
+- Share: copy and redistribute the material in any medium or format.
+- Adapt: remix, transform and build upon the material for any purpose, even commercially.
+
+Under these terms:
+
+- Attribution: give appropriate credit, link to this licence, and indicate if changes were made.
+- ShareAlike: if you remix, transform or build upon the material, distribute your contribution
+  under the same licence as the original.
+- No additional restrictions: you may not apply legal terms or technical measures that legally
+  restrict others from doing anything the licence permits.
+
+Full legal code: https://creativecommons.org/licenses/by-sa/4.0/legalcode
+Human-readable summary: https://creativecommons.org/licenses/by-sa/4.0/
+
+Two exclusions, which the licence cannot cover:
+
+- Quoted translations in `story/dossier.md` remain the work of their translators.
+- Generated images are subject to the terms of the service that produced them; see
+  `ART-PROVENANCE.md`.

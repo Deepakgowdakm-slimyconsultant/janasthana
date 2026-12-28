@@ -1,0 +1,1257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The fight at Janasthana</title>
+<meta name="description" content="Rama alone on foot against fourteen thousand rakshasas: a small canvas game of Aranya Kanda 27-31 from the Valmiki Ramayana.">
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --ink: #0b0d13;
+    --panel: #12161f;
+    --line: #232a38;
+    --bone: #efe6d6;
+    --dim: #9aa3b2;
+    --gold: #f2c14e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--ink);
+    color: var(--bone);
+    font: 16px/1.55 ui-serif, Georgia, "Iowan Old Style", "Times New Roman", serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 20px 18px 48px;
+    display: grid;
+    gap: 22px;
+    grid-template-columns: 1fr;
+  }
+  @media (min-width: 860px) {
+    .page { grid-template-columns: minmax(0, 460px) minmax(0, 1fr); align-items: start; padding-top: 40px; gap: 36px; }
+    .side { order: 2; position: sticky; top: 40px; }
+    .stage { order: 1; }
+  }
+  h1 {
+    font-size: clamp(26px, 6vw, 38px);
+    line-height: 1.1;
+    margin: 0 0 6px;
+    letter-spacing: -0.01em;
+  }
+  .kicker {
+    font: 600 12px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin: 0 0 10px;
+  }
+  .intro { color: var(--dim); margin: 0 0 18px; max-width: 46ch; }
+  .arena {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    background: #070a10;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  }
+  @media (min-width: 860px) { .arena { aspect-ratio: 4 / 5; } }
+  @media (max-width: 360px) { .arena { aspect-ratio: 1 / 1; } }
+  canvas#arena-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    cursor: crosshair;
+    outline: none;
+  }
+  h2 {
+    font: 600 12px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin: 22px 0 8px;
+  }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 15px; }
+  dt { color: var(--gold); white-space: nowrap; }
+  dd { margin: 0; color: var(--bone); }
+  footer { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+  a { color: var(--gold); }
+  .note { font-size: 13px; color: var(--dim); }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="stage">
+    <div class="arena">
+      <canvas id="arena-canvas" aria-label="The fight at Janasthana: Rama alone against Khara's army" role="img"></canvas>
+    </div>
+  </div>
+  <div class="side">
+    <p class="kicker">Valmiki Ramayana &middot; Aranya Kanda 27&ndash;31</p>
+    <h1>The fight at Janasthana</h1>
+    <p class="intro">Khara emptied the garrison against one man. Steer Rama, let the bow work, and call on the weapons Agastya gave him. The count runs to fourteen thousand.</p>
+    <h2>Controls</h2>
+    <dl>
+      <dt>Phone</dt><dd>Drag anywhere on the field to move. Tap I, II, III for the astras.</dd>
+      <dt>Laptop</dt><dd>WASD or arrows to move, mouse to aim, 1 2 3 for the astras, P to pause.</dd>
+      <dt>The bow</dt><dd>Rama looses at the nearest rakshasa by itself. You move and choose the weapon.</dd>
+      <dt>Astras</dt><dd>Agni burns a ring around him, Vayu sends a cyclone, Varuna shatters the field.</dd>
+    </dl>
+    <footer>
+      Runs in this page: nothing installed, no account, no network. The fight is Aranya Kanda 27&ndash;31.
+      <span class="note">Source, art pack and story material: the repository README.</span>
+    </footer>
+  </div>
+</div>
+<script>
+(function () {
+var __engine = (function () {
+// Janasthana: the fight engine. No DOM, no canvas. Pure state plus a step().
+// Aranya Kanda 27-31: Khara empties the garrison, 14,000 rakshasas, and Rama fights alone.
+
+const TOTAL = 14000;
+
+// The order is Valmiki's: the ordinary host first, then Dushana with his thousands,
+// then the twelve captains, then Trishira, and Khara last, held back by rank.
+const PHASES = [
+    { name: 'The vanguard', quota: 1500, rate: 22, mix: ['grunt'], boss: null },
+    { name: "Khara's horde", quota: 1500, rate: 27, mix: ['grunt', 'brute'], boss: null },
+    { name: 'Dushana', quota: 1200, rate: 31, mix: ['grunt', 'brute', 'archer'], boss: 'dushana' },
+    { name: 'The twelve captains', quota: 12, rate: 3.5, mix: ['captain'], boss: null },
+    { name: 'Trishira', quota: 1200, rate: 35, mix: ['grunt', 'brute', 'archer'], boss: 'trishira' },
+    { name: 'Khara', quota: 740, rate: 42, mix: ['grunt', 'brute', 'archer'], boss: 'khara' }
+];
+
+const BOSS = {
+    dushana: { r: 22, hp: 70, speed: 52, kills: 1500, name: 'Dushana' },
+    trishira: { r: 23, hp: 90, speed: 58, kills: 2000, name: 'Trishira' },
+    khara: { r: 27, hp: 240, speed: 46, kills: 4000, name: 'Khara' }
+};
+
+const POWERS = [
+    { key: 'Agneyastra', cd: 9, hint: 'fire ring' },
+    { key: 'Vayavyastra', cd: 14, hint: 'cyclone' },
+    { key: 'Varunastra', cd: 20, hint: 'shatter all' }
+];
+
+const TAU = Math.PI * 2;
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+function createWorld(width, height, opts = {}) {
+    const w = {
+        w: width, h: height,
+        state: 'ready', // ready | playing | paused | won | lost
+        time: 0,
+        player: {
+            x: width / 2, y: height * 0.66, r: 11,
+            hp: 100, maxHp: 100, lives: 3,
+            invuln: 0, fireCd: 0, aimX: 0, aimY: -1, faceX: 0, faceY: -1,
+            speed: 168, hurt: 0, heal: 0
+        },
+        enemies: [], arrows: [], shots: [], parts: [], pops: [], drops: [],
+        kills: 0, phase: 0, phaseSpawned: 0, spawnAcc: 0, gap: 0,
+        boss: null, bossIntro: 0, banner: '', bannerLife: 0,
+        cooldowns: [0, 0, 0], flash: 0, shake: 0,
+        freeze: 0, tornado: null,
+        maxAlive: opts.maxAlive || 170,
+        stats: { arrows: 0, hits: 0, powerKills: 0 },
+        god: false,
+        events: [] // one-frame visual events the renderer drains
+    };
+    w.banner = PHASES[0].name;
+    w.bannerLife = 2.2;
+    return w;
+}
+
+function startFight(w) {
+    const fresh = createWorld(w.w, w.h, { maxAlive: w.maxAlive });
+    Object.assign(w, fresh);
+    w.state = 'playing';
+    w.banner = PHASES[0].name;
+    w.bannerLife = 2.2;
+    if (PHASES[0].boss) spawnBoss(w);
+    return w;
+}
+
+function spawnBoss(w) {
+    const spec = BOSS[PHASES[w.phase].boss];
+    if (!spec) return;
+    const b = {
+        boss: true, kind: PHASES[w.phase].boss, name: spec.name,
+        x: w.w / 2, y: Math.max(74, w.h * 0.2), r: spec.r, hp: spec.hp, maxHp: spec.hp,
+        speed: spec.speed, kills: spec.kills,
+        shootCd: 2.4, chargeCd: 5.5, charge: 0, tel: 0, hitFlash: 0, vx: 0, vy: 0
+    };
+    w.enemies.push(b);
+    w.boss = b;
+    w.bossIntro = 1.6;
+    w.banner = spec.name;
+    w.bannerLife = 2.2;
+}
+
+function spawnWave(w) {
+    const p = PHASES[w.phase];
+    const room = w.maxAlive - w.enemies.length;
+    const cap = p.mix[0] === 'captain' ? 2 : 2 + Math.floor(Math.random() * 4);
+    const group = Math.max(0, Math.min(cap, p.quota - w.phaseSpawned, room));
+    if (!group) return 0;
+    const edge = Math.floor(Math.random() * 4);
+    const t = Math.random();
+    let bx, by;
+    if (edge === 0) { bx = t * w.w; by = -18; }
+    else if (edge === 1) { bx = w.w + 18; by = t * w.h; }
+    else if (edge === 2) { bx = t * w.w; by = w.h + 18; }
+    else { bx = -18; by = t * w.h; }
+    const spread = rand(0, TAU);
+    for (let i = 0; i < group; i++) {
+        const kind = p.mix[Math.floor(Math.random() * p.mix.length)];
+        const a = spread + i * 0.5;
+        const rr = i * 11;
+        const e = {
+            boss: false, kind,
+            x: bx + Math.cos(a) * rr + rand(-6, 6),
+            y: by + Math.sin(a) * rr + rand(-6, 6),
+            r: kind === 'captain' ? 15 : kind === 'brute' ? 13 : kind === 'archer' ? 9 : 8,
+            hp: kind === 'captain' ? 12 : kind === 'brute' ? 5 : kind === 'archer' ? 2 : 1,
+            kills: kind === 'captain' ? 30 : 1,
+            speed: kind === 'captain' ? 58 : kind === 'brute' ? 44 : kind === 'archer' ? 52 : rand(64, 92),
+            wob: rand(0, TAU), shootCd: rand(1.5, 3.5), hitFlash: 0
+        };
+        w.enemies.push(e);
+    }
+    w.phaseSpawned += group;
+    return group;
+}
+
+function addKills(w, n, x, y, power) {
+    w.kills = Math.min(TOTAL, w.kills + n);
+    if (n >= 4) w.pops.push({ x, y, text: '+' + n, life: 0.9, size: Math.min(26, 13 + n * 0.35) });
+    if (power) w.stats.powerKills += n;
+    // A healing drop every 40 kills.
+    if (Math.floor(w.kills / 40) !== Math.floor((w.kills - n) / 40) && w.drops.length < 3) {
+        w.drops.push({ x: rand(40, w.w - 40), y: rand(60, w.h - 60), r: 8, life: 12, bob: rand(0, TAU) });
+    }
+}
+
+function killEnemy(w, e, power) {
+    if (e.dead) return;
+    e.dead = true;
+    addKills(w, e.kills || 1, e.x, e.y, power);
+    const count = e.boss ? 26 : e.kind === 'brute' ? 7 : 4;
+    for (let i = 0; i < count && w.parts.length < 420; i++) {
+        const a = rand(0, TAU), s = rand(30, e.boss ? 210 : 130);
+        w.parts.push({ x: e.x, y: e.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.25, 0.7), r: rand(1.2, e.boss ? 4 : 2.6), red: true });
+    }
+    if (e.boss) {
+        w.shake = 18;
+        w.boss = null;
+        w.events.push({ type: 'bossDown', name: e.name });
+    }
+}
+
+function damageBossOrKill(w, e, dmg, power) {
+    if (e.boss) {
+        e.hp -= dmg;
+        e.hitFlash = 0.12;
+        if (e.hp <= 0) killEnemy(w, e, power);
+    } else killEnemy(w, e, power);
+}
+
+function hurtPlayer(w, dmg) {
+    const p = w.player;
+    if (p.invuln > 0 || w.god) return;
+    p.hp -= dmg;
+    p.invuln = 0.85;
+    p.hurt = 0.35;
+    w.flash = 0.5;
+    w.shake = Math.max(w.shake, 7);
+    if (p.hp <= 0) {
+        p.lives -= 1;
+        w.shake = 20;
+        w.flash = 0.9;
+        if (p.lives <= 0) {
+            p.hp = 0;
+            w.state = 'lost';
+            w.banner = 'Rama falls';
+            w.bannerLife = 3;
+        } else {
+            p.hp = p.maxHp;
+            p.invuln = 2.6;
+            // The fury of a fall: the ring around Rama clears.
+            for (const e of w.enemies) if (!e.boss && Math.hypot(e.x - p.x, e.y - p.y) < 150) killEnemy(w, e);
+            w.enemies = w.enemies.filter((e) => !e.dead);
+            w.pops.push({ x: p.x, y: p.y - 30, text: 'Rama rises', life: 1.4, size: 18 });
+        }
+    }
+}
+
+function usePower(w, i) {
+    if (w.state !== 'playing' || w.cooldowns[i] > 0) return false;
+    const p = w.player;
+    w.cooldowns[i] = POWERS[i].cd;
+    w.events.push({ type: 'power', index: i });
+    if (i === 0) {
+        w.flash = Math.max(w.flash, 0.35);
+        w.shake = Math.max(w.shake, 8);
+        for (const e of [...w.enemies]) {
+            if (Math.hypot(e.x - p.x, e.y - p.y) < 215) damageBossOrKill(w, e, 45, true);
+        }
+        w.enemies = w.enemies.filter((e) => !e.dead);
+        for (let k = 0; k < 30 && w.parts.length < 420; k++) {
+            const a = rand(0, TAU);
+            w.parts.push({ x: p.x, y: p.y, vx: Math.cos(a) * rand(120, 330), vy: Math.sin(a) * rand(120, 330), life: rand(0.3, 0.6), r: rand(1.5, 3), red: false });
+        }
+    } else if (i === 1) {
+        const len = Math.hypot(p.aimX, p.aimY) || 1;
+        w.tornado = { x: p.x, y: p.y, vx: (p.aimX / len) * 210, vy: (p.aimY / len) * 210, life: 3.4, r: 58, tick: 0 };
+    } else {
+        w.freeze = 3.2;
+        for (const e of [...w.enemies]) {
+            if (!e.boss) damageBossOrKill(w, e, 99, true);
+            else damageBossOrKill(w, e, 60, true);
+        }
+        w.enemies = w.enemies.filter((e) => !e.dead);
+    }
+    return true;
+}
+
+function step(w, dt, input) {
+    if (w.state !== 'playing') {
+        // Idle worlds still breathe so the title screen is alive.
+        w.time += dt;
+        for (const p of w.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+        w.parts = w.parts.filter((p) => p.life > 0);
+        w.flash = Math.max(0, w.flash - dt * 2);
+        return;
+    }
+    w.time += dt;
+    w.flash = Math.max(0, w.flash - dt * 2.2);
+    w.shake = Math.max(0, w.shake - dt * 42);
+    w.freeze = Math.max(0, w.freeze - dt);
+    w.bannerLife = Math.max(0, w.bannerLife - dt);
+    w.bossIntro = Math.max(0, w.bossIntro - dt);
+    for (let i = 0; i < 3; i++) w.cooldowns[i] = Math.max(0, w.cooldowns[i] - dt);
+
+    const p = w.player;
+    p.invuln = Math.max(0, p.invuln - dt);
+    p.hurt = Math.max(0, p.hurt - dt);
+    p.heal = Math.max(0, p.heal - dt);
+
+    // Movement
+    let mx = clamp(input.moveX || 0, -1, 1), my = clamp(input.moveY || 0, -1, 1);
+    const mag = Math.hypot(mx, my);
+    if (mag > 1) { mx /= mag; my /= mag; }
+    p.x = clamp(p.x + mx * p.speed * dt, 14, w.w - 14);
+    p.y = clamp(p.y + my * p.speed * dt, 14, w.h - 14);
+    if (mag > 0.15) { p.faceX = mx; p.faceY = my; }
+
+    // Aim: the pointer when the player used one, else the nearest rakshasa.
+    let ax = 0, ay = 0;
+    if (input.aimX != null) { ax = input.aimX - p.x; ay = input.aimY - p.y; }
+    if (!ax && !ay) {
+        let best = null, bd = 1e9;
+        for (const e of w.enemies) {
+            const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+            if (d < bd) { bd = d; best = e; }
+        }
+        if (best) { ax = best.x - p.x; ay = best.y - p.y; }
+        else { ax = p.faceX; ay = p.faceY; }
+    }
+    const alen = Math.hypot(ax, ay) || 1;
+    p.aimX = ax / alen; p.aimY = ay / alen;
+
+    // The bow fires itself; the player steers.
+    p.fireCd -= dt;
+    const fireEvery = 0.115;
+    while (p.fireCd <= 0) {
+        p.fireCd += fireEvery;
+        const spread = rand(-0.05, 0.05);
+        const c = Math.cos(spread), s = Math.sin(spread);
+        const dx = p.aimX * c - p.aimY * s, dy = p.aimX * s + p.aimY * c;
+        w.arrows.push({ x: p.x + dx * 14, y: p.y + dy * 14, vx: dx * 640, vy: dy * 640, life: 1.15, pierce: 4, hit: new Set() });
+        w.stats.arrows++;
+    }
+
+    // Arrows
+    for (const a of w.arrows) {
+        a.x += a.vx * dt; a.y += a.vy * dt; a.life -= dt;
+        if (a.x < -20 || a.x > w.w + 20 || a.y < -20 || a.y > w.h + 20) a.life = 0;
+        if (a.life <= 0) continue;
+        for (const e of w.enemies) {
+            if (e.dead || a.hit.has(e)) continue;
+            const rr = e.r + 6;
+            if ((e.x - a.x) ** 2 + (e.y - a.y) ** 2 < rr * rr) {
+                a.hit.add(e);
+                w.stats.hits++;
+                damageBossOrKill(w, e, e.boss ? 5 : 3, false);
+                a.pierce -= 1;
+                for (let k = 0; k < 3 && w.parts.length < 420; k++) {
+                    const ang = rand(0, TAU);
+                    w.parts.push({ x: a.x, y: a.y, vx: Math.cos(ang) * 70, vy: Math.sin(ang) * 70, life: 0.22, r: 1.4, red: false });
+                }
+                if (a.pierce <= 0) { a.life = 0; break; }
+            }
+        }
+    }
+    w.arrows = w.arrows.filter((a) => a.life > 0);
+    w.enemies = w.enemies.filter((e) => !e.dead);
+
+    // Enemies
+    const frozen = w.freeze > 0;
+    for (const e of w.enemies) {
+        e.hitFlash = Math.max(0, e.hitFlash - dt);
+        if (frozen && !e.boss) continue;
+        const dx = p.x - e.x, dy = p.y - e.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (e.boss) {
+            e.chargeCd -= dt;
+            if (e.tel > 0) {
+                e.tel -= dt;
+                e.vx *= 0.86; e.vy *= 0.86;
+                if (e.tel <= 0) { e.charge = 0.55; e.vx = (dx / d) * 430; e.vy = (dy / d) * 430; }
+            } else if (e.charge > 0) {
+                e.charge -= dt;
+            } else {
+                e.vx += ((dx / d) * e.speed - e.vx) * Math.min(1, dt * 2.2);
+                e.vy += ((dy / d) * e.speed - e.vy) * Math.min(1, dt * 2.2);
+                if (e.chargeCd <= 0 && d < 320) { e.tel = 0.7; e.chargeCd = rand(5.5, 7.5); }
+            }
+            e.x = clamp(e.x + e.vx * dt, e.r, w.w - e.r);
+            e.y = clamp(e.y + e.vy * dt, e.r, w.h - e.r);
+            e.shootCd -= dt;
+            if (e.shootCd <= 0 && w.freeze <= 0) {
+                e.shootCd = rand(2.2, 3.4);
+                const shots = e.kind === 'khara' ? 5 : e.kind === 'trishira' ? 3 : 2;
+                const base = Math.atan2(dy, dx);
+                for (let i = 0; i < shots; i++) {
+                    const a = base + (i - (shots - 1) / 2) * 0.26;
+                    w.shots.push({ x: e.x, y: e.y, vx: Math.cos(a) * 165, vy: Math.sin(a) * 165, life: 4, r: 5 });
+                }
+            }
+        } else {
+            const wob = Math.sin(w.time * 2.4 + e.wob) * 0.34;
+            const ca = Math.cos(wob), sa = Math.sin(wob);
+            const ux = (dx / d) * ca - (dy / d) * sa, uy = (dx / d) * sa + (dy / d) * ca;
+            e.x += ux * e.speed * dt;
+            e.y += uy * e.speed * dt;
+            if (e.kind === 'archer') {
+                e.shootCd -= dt;
+                if (e.shootCd <= 0 && d < 340) {
+                    e.shootCd = rand(2.6, 4.2);
+                    w.shots.push({ x: e.x, y: e.y, vx: (dx / d) * 150, vy: (dy / d) * 150, life: 3.4, r: 4 });
+                }
+            }
+        }
+        const rr = e.r + p.r - 2;
+        if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 < rr * rr) {
+            hurtPlayer(w, e.boss ? 18 : e.kind === 'brute' ? 12 : 8);
+            if (!e.boss) { e.x -= (dx / d) * 16; e.y -= (dy / d) * 16; }
+        }
+    }
+
+    // Enemy projectiles
+    for (const s of w.shots) {
+        s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+        if ((s.x - p.x) ** 2 + (s.y - p.y) ** 2 < (s.r + p.r) ** 2) { hurtPlayer(w, 9); s.life = 0; }
+    }
+    w.shots = w.shots.filter((s) => s.life > 0);
+
+    // Cyclone
+    if (w.tornado) {
+        const t = w.tornado;
+        t.x += t.vx * dt; t.y += t.vy * dt; t.life -= dt;
+        if (t.x < -60 || t.x > w.w + 60 || t.y < -60 || t.y > w.h + 60) t.life = 0;
+        t.tick -= dt;
+        const hitAll = t.tick <= 0;
+        if (hitAll) t.tick = 0.09;
+        for (const e of [...w.enemies]) {
+            if (Math.hypot(e.x - t.x, e.y - t.y) < t.r + e.r) {
+                if (e.boss) { if (hitAll) damageBossOrKill(w, e, 2, true); }
+                else killEnemy(w, e, true);
+            }
+        }
+        w.enemies = w.enemies.filter((e) => !e.dead);
+        if (t.life <= 0) w.tornado = null;
+    }
+
+    // Drops
+    for (const d of w.drops) {
+        d.life -= dt; d.bob += dt * 3;
+        if ((d.x - p.x) ** 2 + (d.y - p.y) ** 2 < (d.r + p.r + 6) ** 2) {
+            p.hp = Math.min(p.maxHp, p.hp + 15);
+            p.heal = 0.5;
+            d.life = 0;
+            w.pops.push({ x: d.x, y: d.y, text: '+15', life: 0.8, size: 14 });
+        }
+    }
+    w.drops = w.drops.filter((d) => d.life > 0);
+
+    // Particles and pops
+    for (const q of w.parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.94; q.vy *= 0.94; q.life -= dt; }
+    w.parts = w.parts.filter((q) => q.life > 0);
+    for (const q of w.pops) { q.y -= 26 * dt; q.life -= dt; }
+    w.pops = w.pops.filter((q) => q.life > 0);
+
+    // Phase flow
+    const phase = PHASES[w.phase];
+    if (w.gap > 0) {
+        w.gap -= dt;
+        if (w.gap <= 0) {
+            w.phase += 1;
+            w.phaseSpawned = 0;
+            w.spawnAcc = 0;
+            const np = PHASES[w.phase];
+            w.banner = np.name;
+            w.bannerLife = 2.2;
+            if (np.boss) spawnBoss(w);
+        }
+    } else {
+        if (w.phaseSpawned < phase.quota) {
+            w.spawnAcc += phase.rate * dt;
+            while (w.spawnAcc >= 1 && w.phaseSpawned < phase.quota) {
+                const made = spawnWave(w);
+                if (!made) { w.spawnAcc = 0; break; }
+                w.spawnAcc -= made; // the rate is rakshasas per second, not groups per second
+            }
+        }
+        const bossUp = w.enemies.some((e) => e.boss);
+        if (w.phaseSpawned >= phase.quota && w.enemies.length === 0 && !bossUp) {
+            if (w.phase >= PHASES.length - 1) {
+                w.kills = TOTAL;
+                w.state = 'won';
+                w.drops.length = 0;
+                w.banner = 'Khara falls';
+                w.bannerLife = 4;
+            } else {
+                w.gap = 1.4;
+            }
+        }
+    }
+    return w;
+}
+
+function usePowerUp(w, i) { return usePower(w, i); }
+
+function powerReady(w, i) { return w.cooldowns[i] <= 0 && w.state === 'playing'; }
+
+function phaseLabel(w) {
+    const p = PHASES[Math.min(w.phase, PHASES.length - 1)];
+    return p.name;
+}
+
+return { TOTAL, PHASES, POWERS, createWorld, startFight, step, usePowerUp, powerReady, phaseLabel };
+})();
+var { TOTAL, PHASES, POWERS, createWorld, startFight, step, usePowerUp, powerReady, phaseLabel } = __engine;
+var __game = (function () {
+// Janasthana: canvas shell, input, HUD. The rules live in engine.js.
+
+const TAU = Math.PI * 2;
+const GOLD = '#f2c14e';
+const GOLD_HI = '#ffe9a8';
+const AMBER = '#e0913a';
+const RED = '#d8453a';
+const RED_DARK = '#8e2620';
+const INK = '#0b0d13';
+const BONE = '#efe6d6';
+const rand = (a, b) => a + Math.random() * (b - a);
+
+function sound() {
+    let ac = null;
+    let muted = false;
+    const on = () => {
+        if (ac) return ac;
+        try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { ac = null; }
+        return ac;
+    };
+    const blip = (freq, dur, type, vol, slide) => {
+        if (muted) return;
+        const ctx = on();
+        if (!ctx) return;
+        try {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = type; o.frequency.setValueAtTime(freq, ctx.currentTime);
+            if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq * slide), ctx.currentTime + dur);
+            g.gain.setValueAtTime(vol, ctx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+            o.connect(g); g.connect(ctx.destination);
+            o.start(); o.stop(ctx.currentTime + dur + 0.02);
+        } catch {}
+    };
+    return {
+        unlock() { const c = on(); if (c && c.state === 'suspended') c.resume().catch(() => {}); },
+        toggle() { muted = !muted; return muted; },
+        get muted() { return muted; },
+        arrow() { blip(880, 0.05, 'triangle', 0.018, 0.6); },
+        kill() { blip(180, 0.07, 'square', 0.02, 0.5); },
+        hurt() { blip(120, 0.22, 'sawtooth', 0.05, 0.4); },
+        power(i) { blip([320, 240, 420][i], 0.4, 'sine', 0.07, 1.9); },
+        boss() { blip(70, 0.9, 'sawtooth', 0.06, 2.2); },
+        win() { blip(520, 0.8, 'sine', 0.07, 2.4); }
+    };
+}
+
+function createGame(canvas, opts = {}) {
+    const ctx = canvas.getContext('2d');
+    const snd = sound();
+    const dpr = Math.min(2, (opts.dpr || window.devicePixelRatio || 1));
+    let world = createWorld(360, 480, { maxAlive: opts.maxAlive });
+    let raf = 0, last = 0, running = true;
+    let bg = null, trees = [];
+    let cw = 360, ch = 480;
+    const keys = new Set();
+    let stick = null;          // {id, bx, by, x, y}
+    const pointer = { x: null, y: null, active: false, type: 'mouse' };
+    let hintLife = 6;
+    let muted = false;
+    let frames = 0;
+    let lastHurt = 0;
+    let lastKills = 0;
+
+    const layout = () => {
+        const rect = canvas.getBoundingClientRect();
+        cw = Math.max(240, Math.round(rect.width));
+        ch = Math.max(320, Math.round(rect.height));
+        canvas.width = Math.round(cw * dpr);
+        canvas.height = Math.round(ch * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        world.w = cw; world.h = ch;
+        world.player.x = Math.min(world.player.x, cw - 14);
+        world.player.y = Math.min(world.player.y, ch - 14);
+        if (world.state === 'ready') { world.player.x = cw / 2; world.player.y = ch * 0.66; }
+        buildBackground();
+    };
+
+    const buildBackground = () => {
+        bg = document.createElement('canvas');
+        bg.width = Math.round(cw * dpr); bg.height = Math.round(ch * dpr);
+        const g = bg.getContext('2d');
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const grad = g.createLinearGradient(0, 0, 0, ch);
+        grad.addColorStop(0, '#070a10');
+        grad.addColorStop(0.55, '#0d121b');
+        grad.addColorStop(1, '#121a1d');
+        g.fillStyle = grad; g.fillRect(0, 0, cw, ch);
+        // A dim moon over Dandakaranya.
+        const moon = g.createRadialGradient(cw * 0.74, ch * 0.16, 2, cw * 0.74, ch * 0.16, ch * 0.22);
+        moon.addColorStop(0, 'rgba(206,222,235,0.28)');
+        moon.addColorStop(0.25, 'rgba(150,180,205,0.09)');
+        moon.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = moon; g.fillRect(0, 0, cw, ch);
+        // Tree line: three depths of silhouette.
+        trees = [];
+        for (let layer = 0; layer < 3; layer++) {
+            const baseY = ch * (0.24 + layer * 0.09);
+            const n = 9 + layer * 4;
+            const alpha = 0.30 + layer * 0.16;
+            g.fillStyle = `rgba(4,7,10,${alpha})`;
+            for (let i = 0; i < n; i++) {
+                const x = rand(-20, cw + 20);
+                const h = rand(ch * 0.12, ch * 0.26) * (1 - layer * 0.12);
+                const wdt = h * rand(0.3, 0.5);
+                g.beginPath();
+                g.moveTo(x, baseY - h);
+                g.lineTo(x + wdt / 2, baseY);
+                g.lineTo(x - wdt / 2, baseY);
+                g.closePath();
+                g.fill();
+            }
+        }
+        // Ground haze.
+        const haze = g.createLinearGradient(0, ch * 0.3, 0, ch);
+        haze.addColorStop(0, 'rgba(70,110,110,0)');
+        haze.addColorStop(0.6, 'rgba(58,92,88,0.10)');
+        haze.addColorStop(1, 'rgba(20,40,40,0.30)');
+        g.fillStyle = haze; g.fillRect(0, ch * 0.3, cw, ch * 0.7);
+        // Embers drifting in the dark.
+        for (let i = 0; i < 40; i++) {
+            g.fillStyle = `rgba(226,150,70,${rand(0.05, 0.22)})`;
+            const r = rand(0.5, 1.6);
+            g.beginPath(); g.arc(rand(0, cw), rand(ch * 0.1, ch), r, 0, TAU); g.fill();
+        }
+    };
+
+    // ---------- drawing ----------
+    const drawRama = (p) => {
+        const pulse = 0.6 + 0.4 * Math.sin(world.time * 4);
+        const aura = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 46);
+        aura.addColorStop(0, `rgba(255,206,120,${0.24 + pulse * 0.07})`);
+        aura.addColorStop(1, 'rgba(255,180,80,0)');
+        ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(p.x, p.y, 46, 0, TAU); ctx.fill();
+
+        const flick = p.invuln > 0 && Math.floor(world.time * 14) % 2 === 0;
+        ctx.globalAlpha = flick ? 0.45 : 1;
+
+        // Shadow, so the gold reads against the glow.
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath(); ctx.ellipse(p.x, p.y + 13, 10, 3.4, 0, 0, TAU); ctx.fill();
+
+        // Dhoti
+        ctx.fillStyle = AMBER;
+        ctx.beginPath();
+        ctx.moveTo(p.x - 7, p.y + 12); ctx.lineTo(p.x + 7, p.y + 12);
+        ctx.lineTo(p.x + 5.5, p.y - 2); ctx.lineTo(p.x - 5.5, p.y - 2);
+        ctx.closePath(); ctx.fill();
+        // Shoulders
+        ctx.fillStyle = '#d98f2f';
+        ctx.beginPath(); ctx.ellipse(p.x, p.y - 3, 7, 4, 0, 0, TAU); ctx.fill();
+        // Head and crown
+        ctx.fillStyle = '#f8e3b6';
+        ctx.beginPath(); ctx.arc(p.x, p.y - 10, 5.6, 0, TAU); ctx.fill();
+        ctx.strokeStyle = GOLD_HI; ctx.lineWidth = 1.7;
+        ctx.beginPath(); ctx.arc(p.x, p.y - 12, 5.4, Math.PI * 1.06, Math.PI * 1.94); ctx.stroke();
+
+        // The bow, held out along the aim.
+        const ang = Math.atan2(p.aimY, p.aimX);
+        ctx.save();
+        ctx.translate(p.x, p.y); ctx.rotate(ang);
+        ctx.strokeStyle = GOLD_HI; ctx.lineWidth = 2.1;
+        ctx.beginPath(); ctx.arc(11, 0, 13, -1.15, 1.15); ctx.stroke();
+        const t1x = 11 + Math.cos(-1.15) * 13, t1y = Math.sin(-1.15) * 13;
+        const t2x = 11 + Math.cos(1.15) * 13, t2y = Math.sin(1.15) * 13;
+        ctx.strokeStyle = 'rgba(255,244,214,0.8)'; ctx.lineWidth = 0.9;
+        ctx.beginPath(); ctx.moveTo(t1x, t1y); ctx.lineTo(t2x, t2y); ctx.stroke();
+        // The nocked arrow.
+        ctx.strokeStyle = '#fff6d8'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(24, 0); ctx.stroke();
+        ctx.restore();
+        ctx.globalAlpha = 1;
+    };
+
+    const drawEnemy = (e) => {
+        const t = world.time;
+        const bob = Math.sin(t * 5 + (e.wob || 0)) * 1.5;
+        const x = e.x, y = e.y + (e.boss ? 0 : bob);
+        const hurt = e.hitFlash > 0;
+        if (e.boss) {
+            const r = e.r;
+            const glow = ctx.createRadialGradient(x, y, r * 0.4, x, y, r * 2.2);
+            glow.addColorStop(0, e.tel > 0 ? 'rgba(255,120,90,0.5)' : 'rgba(200,50,40,0.28)');
+            glow.addColorStop(1, 'rgba(120,20,20,0)');
+            ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, r * 2.2, 0, TAU); ctx.fill();
+            ctx.fillStyle = hurt ? '#e2604f' : '#a82b24';
+            ctx.beginPath();
+            for (let i = 0; i < 10; i++) {
+                const a = (i / 10) * TAU + t * 0.4;
+                const rr = i % 2 === 0 ? r * 1.25 : r * 0.78;
+                ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+            }
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#2a0708';
+            ctx.beginPath(); ctx.arc(x, y, r * 0.5, 0, TAU); ctx.fill();
+            ctx.fillStyle = '#ff7a4a';
+            ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.12, 2.6, 0, TAU); ctx.arc(x + r * 0.3, y - r * 0.12, 2.6, 0, TAU); ctx.fill();
+            // Head count: Trishira has three.
+            if (e.kind === 'trishira') {
+                for (const dx of [-r * 0.55, r * 0.55]) {
+                    ctx.fillStyle = '#7d1d18';
+                    ctx.beginPath(); ctx.arc(x + dx, y - r * 0.55, r * 0.42, 0, TAU); ctx.fill();
+                }
+            }
+        } else {
+            const r = e.r;
+            const ang = Math.atan2(world.player.y - y, world.player.x - x);
+            ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+            ctx.fillStyle = hurt ? '#ffd2c8' : e.kind === 'captain' ? '#b03a2e' : e.kind === 'brute' ? RED_DARK : RED;
+            ctx.beginPath();
+            if (e.kind === 'brute') {
+                ctx.moveTo(r * 1.15, 0);
+                ctx.lineTo(0, r); ctx.lineTo(-r, r * 0.7);
+                ctx.lineTo(-r * 0.8, 0); ctx.lineTo(-r, -r * 0.7);
+                ctx.lineTo(0, -r); ctx.closePath();
+            } else {
+                ctx.moveTo(r * 1.25, 0); ctx.lineTo(0, r * 0.85);
+                ctx.lineTo(-r * 0.9, 0); ctx.lineTo(0, -r * 0.85);
+                ctx.closePath();
+            }
+            ctx.fill();
+            ctx.fillStyle = '#ff6b4a';
+            ctx.beginPath();
+            ctx.arc(r * 0.35, -r * 0.3, 1.5, 0, TAU);
+            ctx.arc(r * 0.35, r * 0.3, 1.5, 0, TAU);
+            ctx.fill();
+            if (e.kind === 'captain') {
+                ctx.strokeStyle = 'rgba(255,224,170,0.9)'; ctx.lineWidth = 1.6;
+                ctx.beginPath(); ctx.arc(0, 0, r * 1.35, 0, TAU); ctx.stroke();
+            }
+            if (e.kind === 'archer') {
+                ctx.strokeStyle = 'rgba(255,140,90,0.85)'; ctx.lineWidth = 1.2;
+                ctx.beginPath(); ctx.arc(r * 0.6, 0, r * 0.7, -1, 1); ctx.stroke();
+            }
+            ctx.restore();
+        }
+    };
+
+    const drawHud = () => {
+        const p = world.player;
+        const w = cw;
+        // Kills
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillStyle = GOLD_HI;
+        ctx.font = '700 26px Georgia, "Times New Roman", serif';
+        const kt = world.kills.toLocaleString('en-IN');
+        ctx.fillText(kt, 14, 12);
+        const kw = ctx.measureText(kt).width;
+        ctx.fillStyle = 'rgba(239,230,214,0.45)';
+        ctx.font = '400 13px -apple-system, "Helvetica Neue", Arial, sans-serif';
+        ctx.fillText(' / 14,000', 14 + kw, 22);
+        ctx.fillStyle = 'rgba(239,230,214,0.62)';
+        ctx.font = '600 10px -apple-system, "Helvetica Neue", Arial, sans-serif';
+        ctx.fillText(phaseLabel(world).toUpperCase(), 14, 44);
+
+        // Health bar
+        const bw = Math.min(150, w - 130), bx = 14, by = 60;
+        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+        ctx.fillRect(bx, by, bw, 6);
+        const frac = Math.max(0, p.hp / p.maxHp);
+        ctx.fillStyle = frac > 0.5 ? '#e8c86a' : frac > 0.25 ? '#e0913a' : '#d8453a';
+        ctx.fillRect(bx, by, bw * frac, 6);
+        // Lives
+        for (let i = 0; i < 3; i++) {
+            ctx.beginPath();
+            ctx.arc(bx + bw + 14 + i * 13, by + 3, 3.6, 0, TAU);
+            ctx.fillStyle = i < p.lives ? GOLD : 'rgba(255,255,255,0.16)';
+            ctx.fill();
+        }
+        // Pause and sound, top right.
+        ctx.fillStyle = 'rgba(239,230,214,0.45)';
+        ctx.fillRect(w - 108, 13, 3, 12);
+        ctx.fillRect(w - 102, 13, 3, 12);
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.font = '11px -apple-system, Arial, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(muted ? 'sound off' : 'sound on', w - 12, 14);
+
+        // Progress rail
+        const railY = by + 14, railW = w - 28;
+        ctx.fillStyle = 'rgba(255,255,255,0.10)';
+        ctx.fillRect(14, railY, railW, 2);
+        ctx.fillStyle = 'rgba(242,193,78,0.75)';
+        ctx.fillRect(14, railY, railW * (world.kills / TOTAL), 2);
+
+        // Power buttons
+        const btns = powerButtons();
+        for (let i = 0; i < btns.length; i++) {
+            const b = btns[i];
+            const ready = world.cooldowns[i] <= 0;
+            ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU);
+            ctx.fillStyle = ready ? 'rgba(242,193,78,0.16)' : 'rgba(255,255,255,0.05)';
+            ctx.fill();
+            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = ready ? 'rgba(255,233,168,0.9)' : 'rgba(255,255,255,0.18)';
+            ctx.stroke();
+            if (!ready) {
+                const fracCd = 1 - world.cooldowns[i] / POWERS[i].cd;
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.r - 1, -Math.PI / 2, -Math.PI / 2 + TAU * fracCd);
+                ctx.strokeStyle = 'rgba(242,193,78,0.5)'; ctx.lineWidth = 3; ctx.stroke();
+            }
+            ctx.fillStyle = ready ? GOLD_HI : 'rgba(239,230,214,0.4)';
+            ctx.font = '700 14px Georgia, serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(['I', 'II', 'III'][i], b.x, b.y - 3);
+            ctx.font = '600 6.5px -apple-system, Arial, sans-serif';
+            ctx.fillStyle = ready ? 'rgba(255,233,168,0.7)' : 'rgba(239,230,214,0.35)';
+            ctx.fillText(['AGNI', 'VAYU', 'VARUNA'][i], b.x, b.y + 8);
+        }
+
+        // Stick
+        if (stick) {
+            ctx.beginPath(); ctx.arc(stick.bx, stick.by, 34, 0, TAU);
+            ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.5; ctx.stroke();
+            const dx = stick.x - stick.bx, dy = stick.y - stick.by;
+            const d = Math.hypot(dx, dy) || 1, cl = Math.min(d, 34);
+            ctx.beginPath(); ctx.arc(stick.bx + (dx / d) * cl, stick.by + (dy / d) * cl, 13, 0, TAU);
+            ctx.fillStyle = 'rgba(242,193,78,0.35)'; ctx.fill();
+        }
+
+        if (hintLife > 0) {
+            ctx.globalAlpha = Math.min(1, hintLife);
+            ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+            ctx.fillStyle = 'rgba(239,230,214,0.55)';
+            ctx.font = '600 10px -apple-system, Arial, sans-serif';
+            ctx.fillText(touchLike ? 'drag anywhere to move' : 'WASD or arrows to move, mouse to aim', w / 2, ch * 0.44);
+            ctx.globalAlpha = 1;
+        }
+    };
+
+    // Buttons shrink with the arena so a 300px phone keeps a playfield.
+    const powerButtons = () => {
+        const r = Math.max(16, Math.min(23, cw * 0.058));
+        const gap = r * 2 + 10;
+        const baseY = ch - r - 16;
+        const right = cw - r - 14;
+        return [
+            { x: right, y: baseY, r },
+            { x: right - gap, y: baseY - 5, r },
+            { x: right - gap * 2, y: baseY, r }
+        ];
+    };
+
+    // Each gap is the distance from the line above, so the block stays tight on any height.
+    const centerText = (lines, y0) => {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        let y = y0;
+        lines.forEach((line, i) => {
+            if (i > 0) y += line.gap;
+            ctx.font = line.font;
+            ctx.fillStyle = line.color;
+            ctx.fillText(line.text, cw / 2, y);
+        });
+    };
+
+    const drawOverlay = () => {
+        const s = world.state;
+        if (s === 'playing') return;
+        ctx.fillStyle = 'rgba(6,8,12,0.74)';
+        ctx.fillRect(0, 0, cw, ch);
+        const sans = '-apple-system, "Helvetica Neue", Arial, sans-serif';
+        if (s === 'ready') {
+            centerText([
+                { text: 'JANASTHANA', font: '700 30px Georgia, serif', color: GOLD_HI, gap: 0 },
+                { text: 'Aranya Kanda 27-31', font: `400 12px ${sans}`, color: 'rgba(239,230,214,0.62)', gap: 24 },
+                { text: 'Khara emptied the garrison: fourteen', font: `400 13px ${sans}`, color: BONE, gap: 38 },
+                { text: 'thousand rakshasas against one man.', font: `400 13px ${sans}`, color: BONE, gap: 19 },
+                { text: touchLike ? 'Drag to move. Tap I II III for the astras.' : 'WASD or arrows. Mouse aims. 1 2 3 for the astras.', font: `600 11px ${sans}`, color: 'rgba(239,230,214,0.78)', gap: 34 },
+                { text: touchLike ? 'TAP TO FIGHT' : 'CLICK OR PRESS ENTER', font: '700 15px Georgia, serif', color: GOLD, gap: 32 }
+            ], ch * 0.30);
+        } else if (s === 'paused') {
+            centerText([
+                { text: 'Held', font: '700 26px Georgia, serif', color: GOLD_HI, gap: 0 },
+                { text: touchLike ? 'Tap to go on' : 'Press P to go on', font: `400 12px ${sans}`, color: BONE, gap: 26 }
+            ], ch * 0.44);
+        } else if (s === 'won') {
+            centerText([
+                { text: 'KHARA FALLS', font: '700 28px Georgia, serif', color: GOLD_HI, gap: 0 },
+                { text: '14,000 rakshasas. One man.', font: `400 13px ${sans}`, color: BONE, gap: 28 },
+                { text: `${Math.floor(world.time / 60)}m ${String(Math.floor(world.time % 60)).padStart(2, '0')}s  ·  ${world.player.lives} ${world.player.lives === 1 ? 'life' : 'lives'} left`, font: `600 12px ${sans}`, color: 'rgba(239,230,214,0.72)', gap: 22 },
+                { text: touchLike ? 'TAP TO FIGHT AGAIN' : 'CLICK OR PRESS R TO FIGHT AGAIN', font: '700 13px Georgia, serif', color: GOLD, gap: 34 }
+            ], ch * 0.36);
+        } else if (s === 'lost') {
+            centerText([
+                { text: 'RAMA FALLS', font: '700 26px Georgia, serif', color: '#e88a7a', gap: 0 },
+                { text: `${world.kills.toLocaleString('en-IN')} of 14,000 down`, font: `400 13px ${sans}`, color: BONE, gap: 28 },
+                { text: touchLike ? 'TAP TO RISE AGAIN' : 'CLICK OR PRESS R TO RISE AGAIN', font: '700 13px Georgia, serif', color: GOLD, gap: 34 }
+            ], ch * 0.40);
+        }
+    };
+
+    const drawBossBar = () => {
+        const b = world.enemies.find((e) => e.boss);
+        if (!b) return;
+        const bw = Math.min(220, cw - 90), bx = (cw - bw) / 2, by = ch - 92;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.font = '700 11px Georgia, serif';
+        ctx.fillStyle = 'rgba(255,214,200,0.9)';
+        ctx.fillText(b.name.toUpperCase(), cw / 2, by - 5);
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(bx, by, bw, 5);
+        ctx.fillStyle = '#d8453a';
+        ctx.fillRect(bx, by, bw * Math.max(0, b.hp / b.maxHp), 5);
+    };
+
+    const draw = () => {
+        const sh = world.shake;
+        ctx.save();
+        if (sh > 0.2) ctx.translate(rand(-sh, sh) * 0.4, rand(-sh, sh) * 0.4);
+        if (bg) ctx.drawImage(bg, 0, 0, cw, ch);
+        else { ctx.fillStyle = INK; ctx.fillRect(0, 0, cw, ch); }
+
+        // Drops
+        for (const d of world.drops) {
+            const yy = d.y + Math.sin(d.bob) * 3;
+            ctx.beginPath(); ctx.arc(d.x, yy, d.r, 0, TAU);
+            ctx.fillStyle = 'rgba(160,235,190,0.9)'; ctx.fill();
+            ctx.strokeStyle = 'rgba(220,255,235,0.9)'; ctx.lineWidth = 1.4; ctx.stroke();
+            ctx.fillStyle = '#0b3d2a'; ctx.font = '700 9px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('+', d.x, yy);
+        }
+
+        // Freeze wash
+        if (world.freeze > 0) {
+            ctx.fillStyle = `rgba(120,190,235,${0.05 + 0.05 * Math.sin(world.time * 9)})`;
+            ctx.fillRect(0, 0, cw, ch);
+        }
+
+        for (const e of world.enemies) drawEnemy(e);
+
+        // Enemy shots
+        for (const s of world.shots) {
+            ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU);
+            ctx.fillStyle = 'rgba(255,110,80,0.9)'; ctx.fill();
+            ctx.beginPath(); ctx.arc(s.x, s.y, s.r * 1.9, 0, TAU);
+            ctx.fillStyle = 'rgba(255,90,60,0.16)'; ctx.fill();
+        }
+
+        // Arrows
+        ctx.lineCap = 'round';
+        for (const a of world.arrows) {
+            const len = 16;
+            const n = Math.hypot(a.vx, a.vy) || 1;
+            ctx.strokeStyle = 'rgba(255,226,150,0.95)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(a.x - (a.vx / n) * len, a.y - (a.vy / n) * len);
+            ctx.stroke();
+        }
+
+        drawRama(world.player);
+
+        // Cyclone
+        if (world.tornado) {
+            const t = world.tornado;
+            for (let i = 0; i < 3; i++) {
+                const rr = t.r * (1 - i * 0.26);
+                ctx.beginPath();
+                ctx.arc(t.x + Math.sin(world.time * 8 + i) * 5, t.y + Math.cos(world.time * 7 + i) * 5, rr, 0, TAU);
+                ctx.strokeStyle = `rgba(190,235,225,${0.35 - i * 0.08})`;
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+            }
+        }
+
+        // Particles
+        for (const q of world.parts) {
+            ctx.globalAlpha = Math.max(0, Math.min(1, q.life * 2.4));
+            ctx.fillStyle = q.red ? '#e0654a' : '#ffe0a0';
+            ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, TAU); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Pops
+        for (const q of world.pops) {
+            ctx.globalAlpha = Math.min(1, q.life * 2);
+            ctx.fillStyle = '#ffe9a8';
+            ctx.font = `700 ${q.size}px Georgia, serif`;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(q.text, q.x, q.y);
+        }
+        ctx.globalAlpha = 1;
+
+        // Banner
+        if (world.bannerLife > 0 && world.state === 'playing' && !world.enemies.some((e) => e.boss)) {
+            const a = Math.min(1, world.bannerLife * 1.4);
+            ctx.globalAlpha = a;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.font = '700 19px Georgia, serif';
+            ctx.fillStyle = GOLD_HI;
+            ctx.fillText(world.banner.toUpperCase(), cw / 2, ch * 0.30);
+            ctx.globalAlpha = 1;
+        }
+
+        ctx.restore();
+
+        // Hurt vignette
+        if (world.flash > 0) {
+            const g = ctx.createRadialGradient(cw / 2, ch / 2, ch * 0.2, cw / 2, ch / 2, ch * 0.75);
+            g.addColorStop(0, 'rgba(200,40,30,0)');
+            g.addColorStop(1, `rgba(200,40,30,${Math.min(0.55, world.flash)})`);
+            ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+        }
+
+        if (world.state === 'playing') { drawHud(); drawBossBar(); }
+        drawOverlay();
+    };
+
+    // ---------- input ----------
+    // Touch wording for anything phone-shaped, so the hint is right even where touch is not reported.
+    const touchLike = (opts.touch != null) ? opts.touch : (typeof window !== 'undefined'
+        && ('ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth < 640));
+
+    const moveVec = () => {
+        let mx = 0, my = 0;
+        if (keys.has('a') || keys.has('arrowleft')) mx -= 1;
+        if (keys.has('d') || keys.has('arrowright')) mx += 1;
+        if (keys.has('w') || keys.has('arrowup')) my -= 1;
+        if (keys.has('s') || keys.has('arrowdown')) my += 1;
+        if (stick) {
+            const dx = stick.x - stick.bx, dy = stick.y - stick.by;
+            const d = Math.hypot(dx, dy);
+            if (d > 6) { mx += dx / 34; my += dy / 34; }
+        }
+        return { moveX: mx, moveY: my };
+    };
+
+    const toLocal = (ev) => {
+        const rect = canvas.getBoundingClientRect();
+        return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+    };
+
+    const hitButton = (x, y) => {
+        const btns = powerButtons();
+        for (let i = 0; i < btns.length; i++) {
+            const b = btns[i];
+            if ((x - b.x) ** 2 + (y - b.y) ** 2 < (b.r + 12) ** 2) return i;
+        }
+        return -1;
+    };
+
+    const onPointerDown = (ev) => {
+        ev.preventDefault();
+        snd.unlock();
+        const { x, y } = toLocal(ev);
+        pointer.type = ev.pointerType || 'mouse';
+        if (world.state === 'ready' || world.state === 'won' || world.state === 'lost') {
+            restart();
+            return;
+        }
+        if (world.state === 'paused') { world.state = 'playing'; return; }
+        if (y < 32 && x > cw - 116 && x < cw - 88) { world.state = 'paused'; return; }
+        if (y < 32 && x > cw - 74) { muted = snd.toggle(); return; }
+        const bi = hitButton(x, y);
+        if (bi >= 0) { if (usePowerUp(world, bi)) snd.power(bi); return; }
+        stick = { id: ev.pointerId, bx: x, by: y, x, y };
+        hintLife = Math.min(hintLife, 0.6);
+        try { canvas.setPointerCapture(ev.pointerId); } catch {}
+    };
+
+    const onPointerMove = (ev) => {
+        const { x, y } = toLocal(ev);
+        if (stick && ev.pointerId === stick.id) {
+            stick.x = x; stick.y = y;
+            ev.preventDefault();
+            return;
+        }
+        if ((ev.pointerType || 'mouse') === 'mouse') { pointer.x = x; pointer.y = y; pointer.active = true; }
+    };
+
+    const onPointerUp = (ev) => {
+        if (stick && ev.pointerId === stick.id) {
+            stick = null;
+            try { canvas.releasePointerCapture(ev.pointerId); } catch {}
+        }
+    };
+
+    const onKeyDown = (ev) => {
+        const k = ev.key.toLowerCase();
+        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) ev.preventDefault();
+        keys.add(k);
+        if (k === 'enter' && world.state === 'ready') { snd.unlock(); restart(); return; }
+        if (k === 'r' && (world.state === 'won' || world.state === 'lost')) { restart(); return; }
+        if (k === 'p' || k === 'escape') {
+            if (world.state === 'playing') world.state = 'paused';
+            else if (world.state === 'paused') world.state = 'playing';
+            return;
+        }
+        if (world.state !== 'playing') return;
+        const map = { '1': 0, j: 0, '2': 1, k: 1, '3': 2, l: 2 };
+        if (k in map) { const i = map[k]; if (usePowerUp(world, i)) snd.power(i); }
+    };
+    const onKeyUp = (ev) => keys.delete(ev.key.toLowerCase());
+    const onBlur = () => { keys.clear(); stick = null; if (world.state === 'playing') world.state = 'paused'; };
+
+    canvas.addEventListener('pointerdown', onPointerDown, { passive: false });
+    canvas.addEventListener('pointermove', onPointerMove, { passive: false });
+    canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+
+    // ---------- loop ----------
+    const restart = () => {
+        world = startFight(world);
+        world.w = cw; world.h = ch;
+        world.player.x = cw / 2; world.player.y = ch * 0.66;
+        lastKills = 0;
+        hintLife = 5;
+        if (PHASES[0].boss) {}
+    };
+
+    const frame = (ts) => {
+        if (!running) return;
+        raf = requestAnimationFrame(frame);
+        if (!last) last = ts;
+        let dt = (ts - last) / 1000;
+        last = ts;
+        if (dt > 0.05) dt = 0.05;
+        if (world.state === 'playing') {
+            const mv = moveVec();
+            const aim = pointer.active ? { aimX: pointer.x, aimY: pointer.y } : {};
+            step(world, dt, { ...mv, ...aim });
+            if (world.kills !== lastKills) {
+                if (world.kills - lastKills >= 3) snd.kill();
+                lastKills = world.kills;
+            }
+            if (world.player.hurt > 0 && world.player.hurt > 0.3) snd.hurt();
+            for (const ev of world.events) {
+                if (ev.type === 'power') snd.power(ev.index);
+                if (ev.type === 'bossDown') snd.win();
+            }
+            world.events.length = 0;
+            hintLife = Math.max(0, hintLife - dt);
+        } else {
+            step(world, dt, {});
+        }
+        if (world.state === 'won') snd.win && (world.state = 'won');
+        draw();
+        frames++;
+    };
+    raf = requestAnimationFrame(frame);
+
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => layout()) : null;
+    if (ro) ro.observe(canvas);
+    layout();
+
+    const api = {
+        get world() { return world; },
+        restart,
+        pause() { if (world.state === 'playing') world.state = 'paused'; },
+        resume() { if (world.state === 'paused') world.state = 'playing'; },
+        layout,
+        destroy() {
+            running = false;
+            cancelAnimationFrame(raf);
+            if (ro) ro.disconnect();
+            canvas.removeEventListener('pointerdown', onPointerDown);
+            canvas.removeEventListener('pointermove', onPointerMove);
+            canvas.removeEventListener('pointerup', onPointerUp);
+            canvas.removeEventListener('pointercancel', onPointerUp);
+            window.removeEventListener('keydown', onKeyDown);
+            window.removeEventListener('keyup', onKeyUp);
+            window.removeEventListener('blur', onBlur);
+        },
+        // Test hooks: real play uses the same step(), these only drive it faster.
+        debug: {
+            state: () => ({
+                state: world.state, kills: world.kills, hp: world.player.hp, lives: world.player.lives,
+                enemies: world.enemies.length, phase: world.phase, time: world.time,
+                boss: world.enemies.some((e) => e.boss), bossHp: world.enemies.find((e) => e.boss)?.hp ?? null,
+                arrows: world.stats.arrows, hits: world.stats.hits, frames
+            }),
+            god(on) { world.god = !!on; },
+            power(i) { return usePowerUp(world, i); },
+            setAim(x, y) { pointer.x = x; pointer.y = y; pointer.active = true; },
+            clearAim() { pointer.active = false; },
+            fastForward(seconds, dt = 1 / 60) {
+                const n = Math.round(seconds / dt);
+                for (let i = 0; i < n && world.state === 'playing'; i++) step(world, dt, { moveX: 0, moveY: 0 });
+                return api.debug.state();
+            }
+        }
+    };
+    return api;
+}
+
+return { createGame };
+})();
+var createGame = __game.createGame;
+var canvas = document.getElementById('arena-canvas');
+var game = createGame(canvas, {});
+window.janasthana = game;
+document.addEventListener('visibilitychange', function () { if (document.hidden) game.pause(); });
+})();
+</script>
+</body>
+</html>
