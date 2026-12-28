@@ -854,6 +854,37 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     return true;
   }
 
+  function audioRelease() {
+    if (!AUD.started || !AUD.ctx) return;
+    const t = AUD.ctx.currentTime;
+    const src = AUD.ctx.createBufferSource();
+    src.buffer = AUD.releaseBuf;
+    const hp = AUD.ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 1900; hp.Q.value = 0.9;
+    const g = AUD.ctx.createGain();
+    g.gain.setValueAtTime(0.5, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    src.connect(hp); hp.connect(g); g.connect(AUD.master);
+    src.start(t); src.stop(t + 0.2);
+    const thump = AUD.ctx.createOscillator(); thump.type = 'sine';
+    thump.frequency.setValueAtTime(96, t);
+    thump.frequency.exponentialRampToValueAtTime(46, t + 0.16);
+    const tg = AUD.ctx.createGain();
+    tg.gain.setValueAtTime(0.32, t);
+    tg.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    thump.connect(tg); tg.connect(AUD.master);
+    thump.start(t); thump.stop(t + 0.24);
+    AUD.releaseCount = (AUD.releaseCount || 0) + 1;
+    // the line is 3.6 s and the shots come faster than that, so it speaks on every third shot
+    if (AUD.voiceBuf && AUD.releaseCount % 3 === 1) {
+      const vs = AUD.ctx.createBufferSource();
+      vs.buffer = AUD.voiceBuf;
+      const vg = AUD.ctx.createGain();
+      vg.gain.value = 0.95;
+      vs.connect(vg); vg.connect(AUD.master);
+      vs.start(t + 0.06);
+    }
+  }
+
   function audioUpdate(cyc, d) {
     if (!AUD.started || !AUD.ctx) return;
     const t = AUD.ctx.currentTime;
@@ -865,32 +896,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     AUD.creakBp.frequency.setTargetAtTime(480 + 320 * pre, t, 0.1);
     // release: string snap + a low thump, fired once per cycle
     if (AUD.prevCyc >= 0 && AUD.prevCyc < 1.85 && cyc >= 1.85) {
-      const src = AUD.ctx.createBufferSource();
-      src.buffer = AUD.releaseBuf;
-      const hp = AUD.ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 1900; hp.Q.value = 0.9;
-      const g = AUD.ctx.createGain();
-      g.gain.setValueAtTime(0.5, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-      src.connect(hp); hp.connect(g); g.connect(AUD.master);
-      src.start(t); src.stop(t + 0.2);
-      const thump = AUD.ctx.createOscillator(); thump.type = 'sine';
-      thump.frequency.setValueAtTime(96, t);
-      thump.frequency.exponentialRampToValueAtTime(46, t + 0.16);
-      const tg = AUD.ctx.createGain();
-      tg.gain.setValueAtTime(0.32, t);
-      tg.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-      thump.connect(tg); tg.connect(AUD.master);
-      thump.start(t); thump.stop(t + 0.24);
-      AUD.releaseCount = (AUD.releaseCount || 0) + 1;
-      // the line is 3.6 s and the cycle is 3.2 s, so it speaks on every third shot
-      if (AUD.voiceBuf && AUD.releaseCount % 3 === 1) {
-        const vs = AUD.ctx.createBufferSource();
-        vs.buffer = AUD.voiceBuf;
-        const vg = AUD.ctx.createGain();
-        vg.gain.value = 0.95;
-        vs.connect(vg); vg.connect(AUD.master);
-        vs.start(t + 0.06);
-      }
+      audioRelease();
     }
     AUD.prevCyc = cyc;
   }
@@ -919,7 +925,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         fps: Math.round(fps),
         ramaX: Number(ramaPos.x.toFixed(3)),
         ramaZ: Number(ramaPos.z.toFixed(3)),
-        astraReady: astraCooldown <= 0
+        astraReady: astraCooldown <= 0,
+        audio: AUD.started,
+        voice: !!AUD.voiceBuf,
+        releases: AUD.releaseCount || 0
       };
     }
   };
@@ -2470,6 +2479,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       a.mesh.lookAt(target.x, 1.22, target.z);
       a.mesh.visible = true;
       ramaDrawAnim = 0.22;
+      audioRelease();
       return;
     }
   }
@@ -2565,6 +2575,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
   function beginPlay() {
     resetMatchState();
+    audioStart();
     useRamaModel();
     if (ramaModel) {
       ramaModel.position.set(0, 0, 0);
@@ -2838,6 +2849,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     }
 
     ramaGroup.position.set(ramaPos.x, 0, ramaPos.z);
+    if (AUD.started && AUD.creakGain) {
+      const drawOn = ramaDrawAnim > 0 ? Math.min(1, 1 - ramaDrawAnim / 0.22) : 0.08;
+      AUD.creakGain.gain.setTargetAtTime(0.0001 + 0.030 * drawOn * drawOn, AUD.ctx.currentTime, 0.05);
+    }
     if (ramaModel && ramaModel.visible) {
       ramaModel.position.set(ramaPos.x, 0, ramaPos.z);
       const pd = ramaDrawAnim > 0 ? Math.min(1, Math.max(0.05, 1 - ramaDrawAnim / 0.35)) : 0.05;
