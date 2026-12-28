@@ -475,6 +475,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 (function () {
   'use strict';
@@ -649,6 +650,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     aliveCount = spots.length;
 
     applyCelLook();
+    useRamaModel();
     if (backdropMat) { backdropMat.fog = false; backdropMat.needsUpdate = true; }
     camera.fov = 36;
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -958,6 +960,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
   let groundTexRef = null;
   let ramaGroup, ramaTorsoGroup, ramaLeftLeg, ramaLeftShin, ramaRightLeg, ramaRightShin, ramaLeftArm, ramaRightArm, ramaShadow;
   let ramaElbowL, ramaElbowR, ramaBowSmall, heroRig = null;
+  let ramaModel = null, ramaBones = null;
   let agniRingMesh, agniRingMat, agniGlowMesh, agniGlowMat;
 
   const arrowPool = [];
@@ -1118,8 +1121,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
         '  float d = distance(vUv, vec2(0.5, 0.52));',
         '  c *= mix(1.0, smoothstep(0.98, 0.30, d), uVig * 0.26);',
         '  c = pow(c, vec3(0.88));',
-        '  c *= 1.45;
-  c += vec3(0.020, 0.013, 0.006);',
+        '  c *= 1.45;',
+        '  c += vec3(0.020, 0.013, 0.006);',
         '  float g = hash(vUv * 1024.0 + uTime) - 0.5;',
         '  c += g * 0.022;',
         '  gl_FragColor = vec4(c, 1.0);',
@@ -2719,6 +2722,108 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     });
   }
 
+  // Aim a bone at a world point by rotating it, independent of its local axis convention.
+  function aimBone(bone, targetWorld) {
+    if (!bone) return;
+    const child = bone.children.find((c) => c.isBone);
+    if (!child) return;
+    bone.updateWorldMatrix(true, false);
+    const bp = new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld);
+    const cp = new THREE.Vector3().setFromMatrixPosition(child.matrixWorld);
+    const cur = cp.sub(bp).normalize();
+    const want = targetWorld.clone().sub(bp).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(cur, want);
+    const parentQ = new THREE.Quaternion();
+    bone.parent.getWorldQuaternion(parentQ);
+    const inv = parentQ.clone().invert();
+    bone.quaternion.premultiply(inv.multiply(q).multiply(parentQ));
+    bone.updateWorldMatrix(false, true);
+  }
+
+  function poseArcher() {
+    if (!ramaModel || !ramaBones) return;
+    ramaModel.updateMatrixWorld(true);
+    const b = ramaBones;
+    const W = (x, y, z) => ramaModel.localToWorld(new THREE.Vector3(x, y, z));
+    // torso turns into the shot
+    if (b.spine_02) b.spine_02.rotation.y += 0.10;
+    if (b.spine_03) b.spine_03.rotation.y += 0.12;
+    // bow arm out to the left, straight
+    aimBone(b.upperarm_l, W(-0.50, 1.37, 0.12));
+    aimBone(b.lowerarm_l, W(-0.96, 1.33, 0.20));
+    // drawing arm: elbow out and back, hand pulled to the cheek
+    aimBone(b.upperarm_r, W(0.42, 1.41, -0.05));
+    aimBone(b.lowerarm_r, W(0.09, 1.50, 0.09));
+    ramaModel.updateMatrixWorld(true);
+  }
+
+  function useRamaModel() {
+    if (!ramaModel) return false;
+    if (ramaGroup) ramaGroup.visible = false;
+    ramaModel.visible = true;
+    ramaModel.position.set(0, 0, 0);
+    ramaModel.rotation.set(0, 0.15, 0);
+    if (!ramaModel.userData.cel) {
+      celify(ramaModel, { outlineScale: 1.012 });
+      ramaModel.traverse((o) => { if (o.isMesh && o.material && o.material.color) o.material.color.multiplyScalar(0.72); });
+      ramaModel.userData.cel = true;
+    }
+    poseArcher();
+    if (!ramaModel.userData.clothes) {
+      const rampT = api._ramp || makeRampTexture();
+      const cloth = new THREE.MeshToonMaterial({ color: 0x7d5a30, gradientMap: rampT, side: THREE.DoubleSide });
+      const dark = new THREE.MeshToonMaterial({ color: 0x5c4326, gradientMap: rampT, side: THREE.DoubleSide });
+      const g = new THREE.Group();
+      const dhoti = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.30, 0.66, 16, 1, true), cloth);
+      dhoti.position.y = 0.70;
+      g.add(dhoti);
+      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.022, 6, 20), dark);
+      belt.rotation.x = Math.PI / 2;
+      belt.position.y = 1.02;
+      g.add(belt);
+      const sash = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.030, 8, 26), dark);
+      sash.position.set(0.0, 1.27, 0.02);
+      sash.rotation.set(1.25, 0.15, 1.05);
+      sash.scale.set(1.0, 1.0, 0.55);
+      g.add(sash);
+      g.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+      ramaModel.add(g);
+      ramaModel.userData.clothes = g;
+    }
+    if (heroRig) {
+      const hand = ramaBones && ramaBones.hand_l;
+      if (hand && heroRig.parent !== hand) {
+        hand.add(heroRig);
+        heroRig.position.set(0.0, 0.0, 0.02);
+        heroRig.rotation.set(0, 0, -Math.PI / 2);
+        heroRig.scale.setScalar(0.9);
+      }
+      heroRig.visible = true;
+    }
+    return true;
+  }
+
+  function loadRamaModel() {
+    return new Promise((resolve) => {
+      const loader = new GLTFLoader();
+      loader.load('assets/char/Superhero_Male_FullBody.gltf', (gltf) => {
+        const m = gltf.scene;
+        const box = new THREE.Box3().setFromObject(m);
+        const h = box.max.y - box.min.y;
+        const targetH = 1.86;
+        m.scale.setScalar(targetH / (h || 1.8));
+        m.position.y = -box.min.y * (targetH / (h || 1.8));
+        m.visible = false;
+        scene.add(m);
+        ramaModel = m;
+        ramaBones = {};
+        m.traverse((o) => { if (o.isBone) ramaBones[o.name] = o; });
+        if (mode === 'hero') useRamaModel();
+        resolve(m);
+      }, undefined, () => resolve(null));
+    });
+  }
+
   async function boot() {
     try {
       initScene();
@@ -2737,6 +2842,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
         return res;
       });
 
+      loadRamaModel();
       const [forestRes, battleRes] = await Promise.all([pForest, pBattle]);
 
       if (forestRes.ok) {
