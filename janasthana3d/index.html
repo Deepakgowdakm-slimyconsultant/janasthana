@@ -670,6 +670,14 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     return true;
   }
 
+  // capture mode: cheaper frame for the orbit render (no shadows, half-res bloom)
+  function captureMode() {
+    renderer.shadowMap.enabled = false;
+    scene.traverse(o => { if (o.isMesh) o.castShadow = false; });
+    if (bloomPass) bloomPass.setSize(window.innerWidth * 0.5, window.innerHeight * 0.5);
+    renderer.setPixelRatio(1);
+  }
+
   function renderOnce(angle, t) {
     heroOrbit(angle, t);
     if (gradeShader) gradeShader.uniforms.uTime.value = t || 0;
@@ -688,6 +696,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     hero,
     heroOrbit,
     renderOnce,
+    captureMode,
     state() {
       return {
         mode,
