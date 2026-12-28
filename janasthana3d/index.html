@@ -881,7 +881,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       tg.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
       thump.connect(tg); tg.connect(AUD.master);
       thump.start(t); thump.stop(t + 0.24);
-      if (AUD.voiceBuf) {
+      AUD.releaseCount = (AUD.releaseCount || 0) + 1;
+      // the line is 3.6 s and the cycle is 3.2 s, so it speaks on every third shot
+      if (AUD.voiceBuf && AUD.releaseCount % 3 === 1) {
         const vs = AUD.ctx.createBufferSource();
         vs.buffer = AUD.voiceBuf;
         const vg = AUD.ctx.createGain();
