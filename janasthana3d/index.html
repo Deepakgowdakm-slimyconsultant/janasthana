@@ -1405,7 +1405,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         const a = Math.random() * Math.PI;
         const l = 0.55 + Math.random() * 0.45;
         g.save(); g.translate(x, y); g.rotate(a);
-        g.fillStyle = `rgba(${Math.round(90 * l)},${Math.round(150 * l)},${Math.round(78 * l)},1)`;
+        g.fillStyle = `rgba(${Math.round(74 * l)},${Math.round(104 * l)},${Math.round(66 * l)},1)`;
         g.beginPath(); g.ellipse(0, 0, w * 0.5, h * 0.5, 0, 0, 6.2832); g.fill();
         g.restore();
       }
@@ -1699,7 +1699,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       for (const m of [canopyIM, midIM, underIM]) {
         m.castShadow = false; m.receiveShadow = false;
         for (let i = 0; i < m.count; i++) {
-          const h = 0.27 + rng() * 0.10, sat = 0.22 + rng() * 0.24, lig = 0.075 + rng() * 0.11;
+          const h = 0.31 + rng() * 0.12, sat = 0.16 + rng() * 0.20, lig = 0.070 + rng() * 0.085;
           m.setColorAt(i, cvar.setHSL(h, sat, lig));
         }
         m.instanceColor.needsUpdate = true;
