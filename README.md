@@ -4,8 +4,8 @@ Rama alone, on foot, against fourteen thousand rakshasas. A small playable game 
 Janasthana from the Valmiki Ramayana, Aranya Kanda 27-31, with the reference art and the source
 research that go with it.
 
-**Play it:** open `game/index.html` in a browser. Nothing to install, no build step, no account,
-no network.
+**Play it:** https://deepakgowdakm-slimyconsultant.github.io/janasthana/ &mdash; or open
+`game/index.html` from a clone. Nothing to install, no build step, no account, no network.
 
 ## The fight this is based on
 
@@ -72,10 +72,8 @@ For live module loading instead of the inlined build, serve the folder
 named and placed. `art/README.md` has the naming rules, the style constraints and the prompt
 shape to reuse.
 
-The same set is also published as a browsable gallery:
-https://files.instinct.com/rrgdyosncwey-janasthana-3d-reference-set-54-sheets
-(the link title says 54 because a published link's title cannot be changed; the page itself
-carries the current count).
+The set is also kept as a private working gallery by the maintainer; this repository is the
+public copy, and the catalogue PDF above is generated from the same files.
 
 ## The story material
 
