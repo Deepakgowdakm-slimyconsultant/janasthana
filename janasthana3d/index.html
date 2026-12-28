@@ -887,7 +887,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         const vs = AUD.ctx.createBufferSource();
         vs.buffer = AUD.voiceBuf;
         const vg = AUD.ctx.createGain();
-        vg.gain.value = 0.75;
+        vg.gain.value = 0.95;
         vs.connect(vg); vg.connect(AUD.master);
         vs.start(t + 0.06);
       }
