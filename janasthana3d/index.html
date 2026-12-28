@@ -2969,6 +2969,36 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     return true;
   }
 
+  function loadHair() {
+    return new Promise((resolve) => {
+      new GLTFLoader().load('assets/char/Hair_Long.gltf', (gltf) => {
+        const h = gltf.scene;
+        h.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+        if (ramaModel) {
+          // the hair carries its own copy of the same skeleton: rebind it to the body's
+          let bodyMesh = null;
+          ramaModel.traverse((o) => { if (!bodyMesh && o.isSkinnedMesh && o.skeleton) bodyMesh = o; });
+          let hairMesh = null;
+          h.traverse((o) => { if (!hairMesh && o.isSkinnedMesh) hairMesh = o; });
+          if (bodyMesh && hairMesh) {
+            hairMesh.skeleton = bodyMesh.skeleton;
+            hairMesh.bind(bodyMesh.skeleton, bodyMesh.bindMatrix);
+            hairMesh.frustumCulled = false;
+            h.position.set(0, 0, 0);
+            h.rotation.set(0, 0, 0);
+            h.scale.set(1, 1, 1);
+            ramaModel.add(h);
+          } else {
+            ramaModel.add(h);
+          }
+          h.traverse((o) => { if (o.isMesh && o.material) { o.material = new THREE.MeshToonMaterial({ color: 0x241a13, gradientMap: api._ramp || makeRampTexture(), map: o.material.map || null }); } });
+          ramaModel.userData.hair = h;
+        }
+        resolve(h);
+      }, undefined, () => resolve(null));
+    });
+  }
+
   function loadRamaModel() {
     return new Promise((resolve) => {
       const loader = new GLTFLoader();
@@ -2985,6 +3015,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         ramaBones = {};
         m.traverse((o) => { if (o.isBone) { ramaBones[o.name] = o; o.userData.rest = o.quaternion.clone(); } });
         if (mode === 'hero') useRamaModel();
+        loadHair();
         resolve(m);
       }, undefined, () => resolve(null));
     });
