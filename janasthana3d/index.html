@@ -648,6 +648,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     }
     aliveCount = spots.length;
 
+    applyCelLook();
+    if (backdropMat) { backdropMat.fog = false; backdropMat.needsUpdate = true; }
     camera.fov = 36;
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
@@ -671,6 +673,70 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
   }
 
   // capture mode: cheaper frame for the orbit render (no shadows, half-res bloom)
+  // ---------- cel look: banded shading, ink outlines, painted plates ----------
+  function makeRampTexture() {
+    const data = new Uint8Array([56, 56, 56, 255, 150, 150, 150, 255, 255, 255, 255, 255]);
+    const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
+    tex.minFilter = THREE.NearestFilter;
+    tex.magFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function celify(root, opts) {
+    opts = opts || {};
+    const ramp = api._ramp || (api._ramp = makeRampTexture());
+    const cache = new Map();
+    const outlineColor = new THREE.Color(0x120d0b);
+    const toToon = (m) => {
+      if (cache.has(m)) return cache.get(m);
+      const t = new THREE.MeshToonMaterial({
+        color: m.color ? m.color.clone() : new THREE.Color(0x888888),
+        gradientMap: ramp,
+        map: m.map || null,
+        transparent: m.transparent === true,
+        opacity: m.opacity !== undefined ? m.opacity : 1,
+        side: m.side
+      });
+      cache.set(m, t);
+      return t;
+    };
+    const meshes = [];
+    root.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial) meshes.push(o); });
+    for (const m of meshes) {
+      m.material = toToon(m.material);
+      if (opts.outline !== false && m.geometry) {
+        const hull = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: outlineColor, side: THREE.BackSide }));
+        hull.scale.setScalar(opts.outlineScale || 1.055);
+        hull.renderOrder = -1;
+        m.add(hull);
+      }
+    }
+    return root;
+  }
+
+  function applyCelLook() {
+    scene.background = new THREE.Color(0x1b2730);
+    if (backdropMat && backdropMat.color) { backdropMat.color.setRGB(1.9, 1.9, 1.9); }
+    scene.add(new THREE.AmbientLight(0xffe6c8, 0.85));
+    if (ramaGroup) celify(ramaGroup, { outlineScale: 1.075 });
+    if (ramaBowSmall) ramaBowSmall.visible = false;
+    if (heroRig) {
+      heroRig.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial) {
+        o.material = new THREE.MeshToonMaterial({ color: o.material.color.clone(), gradientMap: api._ramp || makeRampTexture() });
+      } });
+      heroRig.traverse((o) => { if (o.isMesh && o.geometry && o.parent && !o.userData.isHull) {
+        const hull = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({ color: 0x120d0b, side: THREE.BackSide }));
+        hull.scale.setScalar(1.09); hull.userData.isHull = true;
+        o.add(hull);
+      } });
+    }
+    for (const e of (enemyPool || [])) if (e && e.root) celify(e.root, { outlineScale: 1.05 });
+    // painted plates instead of a modelled forest: drop the instanced trees, keep the ground
+    scene.traverse((o) => { if (o.isInstancedMesh) o.visible = false; });
+  }
+
   function captureMode() {
     renderer.shadowMap.enabled = false;
     scene.traverse(o => { if (o.isMesh) o.castShadow = false; });
@@ -697,6 +763,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     heroOrbit,
     renderOnce,
     captureMode,
+    applyCelLook,
     state() {
       return {
         mode,
@@ -951,11 +1018,11 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
     camera.lookAt(camTarget);
 
     // Lighting
-    const hemi = new THREE.HemisphereLight(0x5a7392, 0x3a3022, 1.75);
+    const hemi = new THREE.HemisphereLight(0x8fb0cc, 0x4a3a28, 2.6);
     scene.add(hemi);
 
     // Key: low warm sun through the canopy, and the only shadow caster.
-    const dir = new THREE.DirectionalLight(0xffe0bc, 3.9);
+    const dir = new THREE.DirectionalLight(0xffe0bc, 4.6);
     dir.position.set(-14, 13, 16);
     dir.castShadow = true;
     dir.shadow.mapSize.set(1024, 1024);
@@ -1037,9 +1104,19 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
         'uniform sampler2D tDiffuse; uniform float uTime; uniform float uVig; varying vec2 vUv;',
         'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
         'void main(){',
-        '  vec3 c = texture2D(tDiffuse, vUv).rgb;',
+        '  vec2 dir = vUv - vec2(0.5);',
+        '  float fringe = 0.0016 * length(dir);',
+        '  vec3 c;',
+        '  c.r = texture2D(tDiffuse, vUv + dir * fringe).r;',
+        '  c.g = texture2D(tDiffuse, vUv).g;',
+        '  c.b = texture2D(tDiffuse, vUv - dir * fringe).b;',
+        '  float lum = dot(c, vec3(0.299, 0.587, 0.114));',
+        '  vec3 shadowTint = vec3(0.10, 0.26, 0.32);',
+        '  vec3 highTint = vec3(1.06, 0.92, 0.74);',
+        '  c = mix(c * shadowTint * 2.4, c * highTint, smoothstep(0.18, 0.72, lum));',
+        '  c = floor(c * 30.0) / 30.0;',
         '  float d = distance(vUv, vec2(0.5, 0.52));',
-        '  c *= mix(1.0, smoothstep(0.95, 0.22, d), uVig * 0.34);',
+        '  c *= mix(1.0, smoothstep(0.98, 0.30, d), uVig * 0.26);',
         '  c = pow(c, vec3(0.88));',
         '  c += vec3(0.012, 0.008, 0.003);',
         '  float g = hash(vUv * 1024.0 + uTime) - 0.5;',
