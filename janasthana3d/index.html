@@ -1315,6 +1315,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   const windUniforms = [];
   const gustUniforms = [];
   const WIND = { gust: 0.35, t: 0 };
+  const camRay = new THREE.Raycaster();
+  const camOccluders = [];
   let leafSystem = null;
   let agniRingMesh, agniRingMat, agniGlowMesh, agniGlowMat;
 
@@ -1893,6 +1895,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     crownIM.castShadow = false;
     debrisGroup.add(trunkIM);
     debrisGroup.add(crownIM);
+    camOccluders.push(trunkIM);
 
     // The thicket that closes the clearing. Without it the tree ring simply stopped and
     // the player walked out onto bare ground; the edge should read as forest thickening.
@@ -1916,6 +1919,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       hedgeIM.instanceMatrix.needsUpdate = true;
       hedgeIM.frustumCulled = false;
       debrisGroup.add(hedgeIM);
+      camOccluders.push(hedgeIM);
       const NT = 48;
       const hedgeTrunks = new THREE.InstancedMesh(ringTrunkGeo, trunkMat, NT);
       for (let i = 0; i < NT; i++) {
@@ -1930,6 +1934,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       }
       hedgeTrunks.instanceMatrix.needsUpdate = true;
       debrisGroup.add(hedgeTrunks);
+      camOccluders.push(hedgeTrunks);
     }
 
     // Leaves that detach and drift: a soft particle field around the clearing
@@ -2797,6 +2802,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       e.attackCd = 0.35 + Math.random() * 0.3;
       e.swingAnim = 0;
       e.windUp = 0;
+      e.nearFade = false;
+      setEnemyMaterials(e, false);
       e.fadeMats.eye.color.setHex(0xe0661c);
       setEnemyMaterials(e, false);
       e.bodyPivot.rotation.set(0, 0, 0);
@@ -3394,7 +3401,34 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       ramaPos.z + Math.cos(camYaw) * camDist + rightZ * camSide
     );
     if (camDesired.y < 0.62) camDesired.y = 0.62;
-    camera.position.lerp(camDesired, followT);
+    // Nothing may sit between the camera and Rama. A rakshasa or a trunk in the way pulls
+    // the camera in toward him, and it never comes closer than his shoulder.
+    const pivotY = 1.34;
+    let pulledIn = false;
+    {
+      const dx = camDesired.x - ramaPos.x, dy = camDesired.y - pivotY, dz = camDesired.z - ramaPos.z;
+      const len = Math.hypot(dx, dy, dz) || 1;
+      const ux = dx / len, uy = dy / len, uz = dz / len;
+      let allowed = len;
+      for (let i = 0; i < enemyPool.length; i++) {
+        const e = enemyPool[i];
+        if (!e.active || e.dying) continue;
+        const tproj = Math.max(0, Math.min(len, (e.x - ramaPos.x) * ux + (e.z - ramaPos.z) * uz));
+        const cx = ramaPos.x + ux * tproj, cz = ramaPos.z + uz * tproj;
+        if (Math.hypot(e.x - cx, e.z - cz) < 0.85) allowed = Math.min(allowed, Math.max(1.25, tproj - 0.55));
+      }
+      if (camOccluders.length) {
+        camRay.set(new THREE.Vector3(ramaPos.x, pivotY, ramaPos.z), new THREE.Vector3(ux, uy, uz));
+        camRay.far = len;
+        const hits = camRay.intersectObjects(camOccluders, false);
+        if (hits.length) allowed = Math.min(allowed, Math.max(1.25, hits[0].distance - 0.4));
+      }
+      if (allowed < len - 0.01) {
+        pulledIn = true;
+        camDesired.set(ramaPos.x + ux * allowed, Math.max(0.75, pivotY + uy * allowed), ramaPos.z + uz * allowed);
+      }
+    }
+    camera.position.lerp(camDesired, pulledIn ? 1 - Math.exp(-30 * dt) : followT);
     ramaTorch.position.set(ramaPos.x - 2.2, 4.4, ramaPos.z + 2.8);
     tmpVecA.set(
       ramaPos.x + aimDirX() * 0.75 + rightX * 0.34,
@@ -3508,6 +3542,26 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       const dz = ramaPos.z - e.z;
       const dist = Math.hypot(dx, dz) || 0.001;
       e.root.rotation.y = Math.atan2(-dx, -dz);
+
+      // A back filling the lens blocks everything: fade out anyone who crowds the camera.
+      const dCam = Math.hypot(e.x - camera.position.x, e.z - camera.position.z);
+      if (dCam < 4.4) {
+        const k = Math.max(0, Math.min(1, (dCam - 1.2) / 3.0));
+        if (!e.nearFade) { e.nearFade = true; setEnemyMaterials(e, true); }
+        e.fadeMats.skin.opacity = k;
+        e.fadeMats.armor.opacity = k;
+        e.fadeMats.kilt.opacity = k;
+        e.fadeMats.eye.opacity = k;
+        e.fadeMats.fang.opacity = k;
+        e.fadeMats.horn.opacity = k;
+        e.fadeMats.shadow.opacity = 0.6 * k;
+      } else if (e.nearFade) {
+        e.nearFade = false;
+        e.fadeMats.skin.opacity = 1; e.fadeMats.armor.opacity = 1; e.fadeMats.kilt.opacity = 1;
+        e.fadeMats.eye.opacity = 1; e.fadeMats.fang.opacity = 1; e.fadeMats.horn.opacity = 1;
+        e.fadeMats.shadow.opacity = 0.6;
+        setEnemyMaterials(e, false);
+      }
 
       if (dist > 1.45) {
         e.x += (dx / dist) * e.speed * dt;
