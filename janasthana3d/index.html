@@ -2777,7 +2777,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       if (!mat || !mat.color) return;
       // the sheet's own colour is the albedo; the map only adds the grain on top of it
       mat.color.setHex(fb);
-      if (tex && !mat.userData.tp) triplanarMat(mat, tex, null, null, 9.5, 1.35);
+      // the maps carry the sheet's dark values, and after the sRGB decode their mean sits
+      // near 0.03; the gain lifts that mean back to 1 so the map is grain, not a blackout
+      if (tex && !mat.userData.tp) triplanarMat(mat, tex, null, null, 9.5, 30.0);
     };
     put(m.skin, CHAR_TEX.rakSkin, RAK_TONE.skin);
     put(m.armor, CHAR_TEX.rakArmor, RAK_TONE.armor);
@@ -4100,7 +4102,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   // The maps are cut from the rakshasa sheet and already carry its hide and its iron, so the
   // albedo stays neutral and the map supplies the colour. If a map is missing the material
   // falls back to that sheet's own hex rather than to white.
-  const RAK_TONE = { skin: 0xa85a44, armor: 0x5c554a, horn: 0x8a7d68 };
+  const RAK_TONE = { skin: 0x8a4a38, armor: 0x4a453c, horn: 0x9a8c72 };
   function paintRakshasaTextures() {
     const seen = new Set();
     const paint = (m, tex, gain, fallback) => {
