@@ -1288,7 +1288,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.5;
+    renderer.toneMappingExposure = 1.4;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1758,7 +1758,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       gr.addColorStop(1, 'rgba(255,200,130,0)');
       g2.fillStyle = gr; g2.fillRect(0, 0, 64, 256);
       const shaftTex = new THREE.CanvasTexture(c);
-      const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 1.0, color: 0xdfe9ff, fog: false });
+      const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55, color: 0xdfe9ff, fog: false });
       for (let i = 0; i < 18; i++) {
         const a = (i / 18) * Math.PI * 2 + rng() * 0.5;
         const r = 5 + rng() * 21;
@@ -1782,9 +1782,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     mg.fillStyle = grad;
     mg.fillRect(0, 0, 128, 128);
     const mistTex = new THREE.CanvasTexture(mistCanvas);
-    const mistMat = new THREE.MeshBasicMaterial({ map: mistTex, transparent: true, depthWrite: false, opacity: 0.5, color: 0xb8c8d4 });
-    for (let i = 0; i < 26; i++) {
-      const a = (i / 26) * Math.PI * 2 + rng() * 0.4;
+    // the mist was reading as a teal sheet once the exposure came up: fewer, fainter, cooler-neutral
+    const mistMat = new THREE.MeshBasicMaterial({ map: mistTex, transparent: true, depthWrite: false, opacity: 0.24, color: 0xa9b6bb });
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + rng() * 0.4;
       const r = 4 + rng() * 26;
       const w = 9 + rng() * 12;
       const mist = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.45), mistMat);
@@ -1945,7 +1946,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       const cardGeo = new THREE.PlaneGeometry(1, 1);
       const litterMat = new THREE.MeshBasicMaterial({
         map: folTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide,
-        color: 0x4a4630, depthWrite: false
+        color: 0x3a3520, depthWrite: false
       });
       const litterIM = new THREE.InstancedMesh(cardGeo, litterMat, 1300);
       litterIM.frustumCulled = false;
