@@ -788,7 +788,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     root.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial) meshes.push(o); });
     for (const m of meshes) {
       m.material = toToon(m.material);
-      if (opts.outline !== false && m.geometry) {
+      // An ink hull is a plain Mesh sharing the geometry: on a skinned mesh it does not
+      // follow the bones, so it stays in the bind pose and the arms draw as two black
+      // wings across the character. Skinned parts get the ramp and the rim instead.
+      if (opts.outline !== false && m.geometry && !m.isSkinnedMesh) {
         const hull = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: outlineColor, side: THREE.BackSide }));
         hull.scale.setScalar(opts.outlineScale || 1.055);
         hull.renderOrder = -1;
