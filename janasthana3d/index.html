@@ -1054,6 +1054,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
   const api = {
     ready: false,
+    // inspection hooks for the living-forest pass
+    windGust: 0,
+    dustCount() { return dustPool ? dustPool.filter((d) => d.visible).length : -1; },
     start() {
       if (!api.ready) return;
       if (mode === 'title' || mode === 'gameover') {
