@@ -1060,8 +1060,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     windGust: 0,
     dustCount() { return dustPool ? dustPool.filter((d) => d.visible).length : -1; },
     frameMs() { return +(1000 / (fps || 1)).toFixed(1); },
-    draws() { return renderer.info.render.calls; },
-    tris() { return renderer.info.render.triangles; },
+    draws() { return api.draws_ || -1; },
+    tris() { return api.tris_ || -1; },
     start() {
       if (!api.ready) return;
       if (mode === 'title' || mode === 'gameover') {
@@ -1333,6 +1333,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
   function initScene() {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.info.autoReset = false;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -3234,7 +3235,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     }
 
     if (gradeShader) gradeShader.uniforms.uTime.value = now * 0.001;
+    renderer.info.reset();
     if (composer) composer.render(); else renderer.render(scene, camera);
+    api.draws_ = renderer.info.render.calls;
+    api.tris_ = renderer.info.render.triangles;
 
     if (!firstFrameLogged) {
       firstFrameLogged = true;
