@@ -3103,7 +3103,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     ramaGroup.position.set(ramaPos.x, 0, ramaPos.z);
     {
       // he faces where the bow points, and turns to it rather than snapping
-      const face = Math.atan2(aimDirX(), aimDirZ());
+      // poseArcher builds a side-on archer: his bow arm runs along local +X, so his body
+      // yaw has to sit a quarter turn off the aim for the bow to point where he shoots.
+      const face = Math.atan2(aimDirX(), aimDirZ()) - Math.PI / 2;
       let dy = face - ramaGroup.rotation.y;
       while (dy > Math.PI) dy -= Math.PI * 2;
       while (dy < -Math.PI) dy += Math.PI * 2;
@@ -3614,7 +3616,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         ramaModel = m;
         ramaBones = {};
         m.traverse((o) => { if (o.isBone) { ramaBones[o.name] = o; o.userData.rest = o.quaternion.clone(); } });
-        if (mode === 'hero') useRamaModel();
+        if (mode === 'hero' || mode === 'playing') useRamaModel();
         loadHair();
         resolve(m);
       }, undefined, () => resolve(null));
