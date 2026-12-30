@@ -935,6 +935,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     leaves.buffer = noiseBuf(4, false); leaves.loop = true;
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2700; bp.Q.value = 0.7;
     const lg = ctx.createGain(); lg.gain.value = 0.045;
+    AUD.rustleGain = lg;
     leaves.connect(bp); bp.connect(lg); lg.connect(master); leaves.start();
     const shim = ctx.createOscillator(); shim.frequency.value = 0.21;
     const shimG = ctx.createGain(); shimG.gain.value = 0.032;
@@ -958,6 +959,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     AUD.creak = creak; AUD.creakGain = creakG; AUD.creakBp = creakBp;
 
     AUD.releaseBuf = noiseBuf(0.35, false);
+    AUD.stepBuf = noiseBuf(0.22, false);
+    AUD.flightBuf = noiseBuf(0.80, false);
     // Rama's voice line: dropped in as assets/audio/rama.wav, played on the release.
     // Missing file is fine, the rest of the bed plays without it.
     fetch('assets/audio/rama.wav')
@@ -997,6 +1000,40 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       vs.connect(vg); vg.connect(AUD.master);
       vs.start(t + 0.06);
     }
+  }
+
+  // a boot on damp leaf litter: short band-passed noise with a soft body under it
+  function audioStep() {
+    if (!AUD.started || !AUD.ctx || !AUD.stepBuf) return;
+    const t = AUD.ctx.currentTime;
+    const src = AUD.ctx.createBufferSource();
+    src.buffer = AUD.stepBuf;
+    src.playbackRate.value = 0.85 + Math.random() * 0.3;
+    const bp = AUD.ctx.createBiquadFilter(); bp.type = 'bandpass';
+    bp.frequency.value = 620 + Math.random() * 260; bp.Q.value = 0.8;
+    const g = AUD.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.055, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    src.connect(bp); bp.connect(g); g.connect(AUD.master);
+    src.start(t); src.stop(t + 0.2);
+  }
+
+  // the arrow going away: noise with the filter closing as it recedes
+  function audioFlight() {
+    if (!AUD.started || !AUD.ctx || !AUD.flightBuf) return;
+    const t = AUD.ctx.currentTime;
+    const src = AUD.ctx.createBufferSource();
+    src.buffer = AUD.flightBuf;
+    const lp = AUD.ctx.createBiquadFilter(); lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2600, t);
+    lp.frequency.exponentialRampToValueAtTime(420, t + 0.6);
+    const g = AUD.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.085, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.62);
+    src.connect(lp); lp.connect(g); g.connect(AUD.master);
+    src.start(t); src.stop(t + 0.65);
   }
 
   function audioUpdate(cyc, d) {
@@ -1271,6 +1308,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   let ramaElbowL, ramaElbowR, ramaBowSmall, heroRig = null;
   let ramaModel = null, ramaBones = null;
   const windUniforms = [];
+  const gustUniforms = [];
+  const WIND = { gust: 0.35, t: 0 };
   let leafSystem = null;
   let agniRingMesh, agniRingMat, agniGlowMesh, agniGlowMat;
 
@@ -1563,14 +1602,24 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     const leafMat = new THREE.MeshStandardMaterial({ color: PAL.leaves, roughness: 0.92 });
     leafMat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = { value: 0 };
+      shader.uniforms.uGust = { value: 0.35 };
       windUniforms.push(shader.uniforms.uTime);
-      shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace(
+      gustUniforms.push(shader.uniforms.uGust);
+      // A travelling wave through world position, not a per-blob jitter: the gust
+      // rolls across the forest from one side, and the lower growth answers a beat late.
+      shader.vertexShader = 'uniform float uTime;\nuniform float uGust;\n' + shader.vertexShader.replace(
         '#include <begin_vertex>',
         ['#include <begin_vertex>',
-         'float w = sin(uTime * 1.35 + position.x * 0.9 + position.z * 0.7) * 0.09;',
-         'float w2 = sin(uTime * 2.30 + position.y * 1.7) * 0.04;',
-         'transformed.x += (w + w2) * smoothstep(0.0, 1.0, position.y);',
-         'transformed.z += (w2 * 1.4) * smoothstep(0.0, 1.0, position.y);'].join('\n')
+         'vec3 wpos = (modelMatrix * vec4(position, 1.0)).xyz;',
+         '#ifdef USE_INSTANCING',
+         'wpos = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;',
+         '#endif',
+         'float wh = clamp((wpos.y - 0.25) / 3.6, 0.0, 1.0);',
+         'float ph = wpos.x * 0.15 + wpos.z * 0.11 - uTime * 1.55 + (1.0 - wh) * 1.25;',
+         'float amp = (0.020 + 0.085 * uGust) * (0.30 + 0.70 * wh);',
+         'transformed.x += sin(ph) * amp * 1.15;',
+         'transformed.z += cos(ph * 0.85) * amp * 0.75;',
+         'transformed.y += sin(ph * 1.7) * amp * 0.30;'].join('\n')
       );
     };
     // Leaf-cluster texture: scattered leaf shapes with alpha so foliage masses read as leaves, not boulders
@@ -2927,6 +2976,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     }
     ramaDrawAnim = 0.16;
     audioRelease();
+    audioFlight();
     if (best) fireArrowAt(best);
   }
 
@@ -3076,14 +3126,20 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     requestAnimationFrame(animate);
 
     const tsec = now * 0.001;
+    // one gust every ~5 s, building and dying, with a slow second swell under it
+    const gust = Math.pow(0.5 + 0.5 * Math.sin(tsec * 1.24 - 1.2), 2.4) * 0.85
+               + 0.15 * (0.5 + 0.5 * Math.sin(tsec * 0.37));
+    WIND.gust = gust; WIND.t = tsec;
+    if (api) api.windGust = gust;
     for (const u of windUniforms) u.value = tsec;
+    for (const u of gustUniforms) u.value = gust;
     if (leafSystem) {
       const lp = leafSystem.pos;
       for (let i = 0; i < leafSystem.N; i++) {
         const k = i * 3;
-        lp[k] += Math.sin(tsec * 0.9 + leafSystem.ph[i]) * 0.006 + 0.004;
-        lp[k + 1] -= 0.006 + Math.sin(tsec + leafSystem.ph[i]) * 0.002;
-        lp[k + 2] += Math.cos(tsec * 0.7 + leafSystem.ph[i]) * 0.005;
+        lp[k] += Math.sin(tsec * 0.9 + leafSystem.ph[i]) * 0.006 + 0.004 + 0.022 * gust;
+        lp[k + 1] -= 0.006 + Math.sin(tsec + leafSystem.ph[i]) * 0.002 + 0.009 * gust;
+        lp[k + 2] += Math.cos(tsec * 0.7 + leafSystem.ph[i]) * 0.005 - 0.013 * gust;
         if (lp[k + 1] < 0.15) { lp[k + 1] = 7.5 + Math.random() * 1.5; }
       }
       leafSystem.pts.geometry.attributes.position.needsUpdate = true;
@@ -3123,6 +3179,45 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       api.ready = true;
       if (location.hash.indexOf('hero') >= 0) setTimeout(() => { hero(); beginPlay(); }, 60);
       console.log('janasthana3d ready');
+    }
+  }
+
+  // Footfall: a dust puff at his feet and a scuff to go with it, so walking has weight.
+  let dustPool = null, lastStepIdx = 0;
+  function spawnDust(x, z) {
+    if (!dustPool) {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const g2 = c.getContext('2d');
+      const rg = g2.createRadialGradient(32, 32, 2, 32, 32, 30);
+      rg.addColorStop(0, 'rgba(216,202,178,0.85)');
+      rg.addColorStop(0.5, 'rgba(198,184,160,0.34)');
+      rg.addColorStop(1, 'rgba(182,168,146,0)');
+      g2.fillStyle = rg; g2.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c);
+      dustPool = [];
+      for (let i = 0; i < 10; i++) {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0 }));
+        sp.visible = false; sp.userData.life = 0;
+        scene.add(sp); dustPool.push(sp);
+      }
+    }
+    const sp = dustPool.find((d) => !d.visible) || dustPool[0];
+    sp.visible = true; sp.userData.life = 0.55;
+    sp.position.set(x, 0.10, z);
+    sp.scale.set(0.30, 0.24, 1);
+    sp.material.opacity = 0.5;
+    audioStep();
+  }
+  function updateDust(dt) {
+    if (!dustPool) return;
+    for (const sp of dustPool) {
+      if (!sp.visible) continue;
+      sp.userData.life -= dt;
+      if (sp.userData.life <= 0) { sp.visible = false; sp.material.opacity = 0; continue; }
+      const k = 1 - sp.userData.life / 0.55;
+      sp.scale.set(0.30 + 0.85 * k, 0.22 + 0.30 * k, 1);
+      sp.material.opacity = 0.5 * (1 - k) * (1 - k);
+      sp.position.y = 0.10 + 0.10 * k;
     }
   }
 
@@ -3183,6 +3278,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
       // Walk cycle
       ramaWalkPhase += dt * 11.5;
+      const stepIdx = Math.floor(ramaWalkPhase / Math.PI);
+      if (stepIdx !== lastStepIdx) { lastStepIdx = stepIdx; spawnDust(ramaPos.x, ramaPos.z); }
       const swing = Math.sin(ramaWalkPhase) * 0.58;
       ramaLeftLeg.rotation.x = swing;
       ramaRightLeg.rotation.x = -swing;
@@ -3207,6 +3304,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       ramaDrawAnim -= dt;
       ramaRightArm.rotation.x = -1.15;
     }
+    updateDust(dt);
 
     ramaGroup.position.set(ramaPos.x, 0, ramaPos.z);
     {
@@ -3229,6 +3327,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       const pd = ramaDrawAnim > 0 ? Math.min(1, Math.max(0.05, 1 - ramaDrawAnim / 0.35)) : 0.05;
       heroClock = pd * 1.35;
       poseArcher(pd);
+      ramaIdle(dt, isMoving);
     }
 
     // Third-person camera: behind Rama along the aim yaw, over the shoulder, above ground
@@ -3550,6 +3649,31 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     }
   }
 
+  // Life between shots, driven from the skeleton: breath in the chest and shoulders,
+  // a slow weight shift through the hips, the bow hand relaxing, wind in the cloth.
+  let ramaIdleT = 0, ramaIdleMove = 0;
+  function ramaIdle(dt, moving) {
+    if (!ramaModel || !ramaBones) return;
+    const b = ramaBones;
+    ramaIdleT += dt;
+    ramaIdleMove += ((moving ? 1 : 0) - ramaIdleMove) * Math.min(1, dt * 4);
+    const t = ramaIdleT;
+    const still = 1 - 0.6 * ramaIdleMove;
+    const breath = Math.sin(t * 1.45);              // a breath about every 4.3 s
+    const shift = Math.sin(t * 0.31);               // weight from one leg to the other
+    const wind = WIND.gust;
+    if (b.spine_02) b.spine_02.rotateX(0.011 * breath * still);
+    if (b.spine_03) b.spine_03.rotateX(0.014 * breath * still);
+    if (b.shoulder_r) b.shoulder_r.rotateZ(-0.020 * breath * still);
+    if (b.shoulder_l) b.shoulder_l.rotateZ(0.020 * breath * still);
+    if (b.hips) { b.hips.rotateZ(0.022 * shift * still); b.hips.rotateX(0.010 * wind * Math.sin(t * 2.2)); }
+    if (b.spine_01) b.spine_01.rotateZ(-0.014 * shift * still);
+    if (b.neck_01) b.neck_01.rotateZ(0.010 * shift * still);
+    if (b.head) b.head.rotateX(0.018 * Math.sin(t * 0.53) * still);
+    if (b.hand_r) { b.hand_r.rotateX(0.05 + 0.035 * Math.sin(t * 1.05)); b.hand_r.rotateZ(0.03 * Math.sin(t * 0.71)); }
+    if (b.lowerarm_r) b.lowerarm_r.rotateX(0.020 * Math.sin(t * 0.9));
+  }
+
   function useRamaModel() {
     if (!ramaModel) return false;
     if (ramaGroup) ramaGroup.visible = false;
@@ -3715,6 +3839,19 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
               alphaTest: hadMap ? 0.45 : 0,
               side: THREE.DoubleSide
             });
+            o.material.onBeforeCompile = (sh) => {
+              sh.uniforms.uTime = { value: 0 };
+              sh.uniforms.uGust = { value: 0.35 };
+              windUniforms.push(sh.uniforms.uTime);
+              gustUniforms.push(sh.uniforms.uGust);
+              sh.vertexShader = 'uniform float uTime;\nuniform float uGust;\n' + sh.vertexShader.replace(
+                '#include <begin_vertex>',
+                ['#include <begin_vertex>',
+                 'float hsw = 0.004 + 0.011 * uGust;',
+                 'transformed.x += sin(uTime * 2.4 + position.x * 6.0 + position.z * 5.0) * hsw;',
+                 'transformed.z += cos(uTime * 1.9 + position.y * 5.0 + position.x * 3.0) * hsw * 0.7;'].join('\n')
+              );
+            };
           });
           ramaModel.userData.hair = h;
         }
