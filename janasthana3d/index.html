@@ -863,7 +863,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       celify(e.root, { outline: false, ramp: characterRamp() });
       e.root.traverse((o) => {
         if (!o.isMesh || !o.material || !o.material.isMeshToonMaterial) return;
-        addCelRim(o.material, 0.12, 0xff8a4a, 0.0, 0xffb070);
+        addCelRim(o.material, 0.22, 0x9ec8ff, 0.0, 0xcfe0ff);
       });
     }
     // painted plates instead of a modelled forest: drop the instanced trees, keep the ground
@@ -1288,7 +1288,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.32;
+    renderer.toneMappingExposure = 1.5;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1325,14 +1325,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     scene.environment = envTexture;
     scene.environmentIntensity = 0.55;
     scene.background = new THREE.Color(0x0e140f);
-    scene.fog = new THREE.FogExp2(0x2f4446, 0.017);
+    scene.fog = new THREE.FogExp2(0x26352f, 0.0135);
 
     camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.3, 300);
     camera.position.set(2.2, 5.1, 8.7);
     camera.lookAt(camTarget);
 
     // Lighting
-    const hemi = new THREE.HemisphereLight(0x9fc6d8, 0x6a4a2a, 2.85);
+    const hemi = new THREE.HemisphereLight(0x9ec4d6, 0x7c5228, 2.55);
     scene.add(hemi);
 
     // Key: low warm sun through the canopy, and the only shadow caster.
@@ -1357,7 +1357,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     scene.add(rim);
 
     // A warm light that travels with Rama so the player reads against the dark field.
-    ramaTorch = new THREE.PointLight(0xffc07a, 7.0, 24, 1.4);
+    ramaTorch = new THREE.PointLight(0xffc07a, 9.5, 26, 1.4);
     ramaTorch.position.set(-2.2, 4.4, 2.8);
     scene.add(ramaTorch);
 
@@ -1758,11 +1758,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       gr.addColorStop(1, 'rgba(255,200,130,0)');
       g2.fillStyle = gr; g2.fillRect(0, 0, 64, 256);
       const shaftTex = new THREE.CanvasTexture(c);
-      const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.85, color: 0xffd9a0, fog: false });
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * Math.PI * 2 + rng() * 0.5;
-        const r = 7 + rng() * 20;
-        const w = 3.0 + rng() * 3.2;
+      const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 1.0, color: 0xdfe9ff, fog: false });
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2 + rng() * 0.5;
+        const r = 5 + rng() * 21;
+        const w = 3.6 + rng() * 4.2;
         const shaft = new THREE.Mesh(new THREE.PlaneGeometry(w, 13 + rng() * 6), shaftMat);
         shaft.position.set(Math.cos(a) * r, 6.5, Math.sin(a) * r);
         shaft.rotation.y = rng() * 3;
@@ -1929,6 +1929,78 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         }
         m.instanceColor.needsUpdate = true;
         debrisGroup.add(m);
+      }
+    }
+
+    // ---- forest floor: leaf litter, pebbles, fallen logs
+    // At the play camera the floor was a painted surface with nothing to give it scale.
+    // Litter cards lying flat do that: same leaf shapes as the bushes, dark and damp.
+    {
+      const floorH = (x, z) => {
+        const d = Math.hypot(x, z);
+        const relief = Math.min(1, d / 18);
+        return (Math.sin(x * 0.21) * 0.22 + Math.cos(z * 0.17) * 0.18 + Math.sin((x + z) * 0.09) * 0.35) * relief;
+      };
+      const litterMat = new THREE.MeshBasicMaterial({
+        map: folTexNear, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide,
+        color: 0x4a4630, depthWrite: false
+      });
+      const litterIM = new THREE.InstancedMesh(blob, litterMat, 1300);
+      litterIM.frustumCulled = false;
+      litterIM.renderOrder = 1;
+      const eul = new THREE.Euler();
+      for (let i = 0; i < 1300; i++) {
+        const a = rng() * Math.PI * 2;
+        const r = 1.4 + Math.sqrt(rng()) * 27;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        const sc = 0.09 + rng() * 0.17;
+        eul.set(-Math.PI / 2 + (rng() - 0.5) * 0.3, rng() * 6.283, (rng() - 0.5) * 0.2, 'YXZ');
+        mm.compose(
+          vv.set(x, floorH(x, z) + 0.015 + rng() * 0.02, z),
+          qq.setFromEuler(eul),
+          ss.set(sc * 1.5, sc, sc * 1.25)
+        );
+        litterIM.setMatrixAt(i, mm);
+      }
+      litterIM.instanceMatrix.needsUpdate = true;
+      debrisGroup.add(litterIM);
+
+      // pebbles and clods: small, dull, catching the moon on their tops
+      const pebGeo = new THREE.DodecahedronGeometry(0.085, 0);
+      const pebIM = new THREE.InstancedMesh(pebGeo, rockMat, 260);
+      pebIM.frustumCulled = false;
+      for (let i = 0; i < 260; i++) {
+        const a = rng() * Math.PI * 2;
+        const r = 1.6 + Math.sqrt(rng()) * 20;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        const sc = 0.5 + rng() * 1.4;
+        mm.compose(
+          vv.set(x, floorH(x, z) + 0.03 * sc, z),
+          qq.setFromEuler(eul.set(rng() * 3, rng() * 6.28, rng() * 3, 'YXZ')),
+          ss.set(sc, sc * (0.5 + rng() * 0.4), sc)
+        );
+        pebIM.setMatrixAt(i, mm);
+      }
+      pebIM.instanceMatrix.needsUpdate = true;
+      debrisGroup.add(pebIM);
+
+      // fallen logs, half sunk, mossy on top
+      const mossMat = new THREE.MeshStandardMaterial({ color: 0x3d4a28, roughness: 0.95 });
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + 0.7 + rng() * 0.6;
+        const r = 6.5 + rng() * 9;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        const len = 2.6 + rng() * 1.9;
+        const rad = 0.17 + rng() * 0.10;
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.86, rad, len, 9), darkWoodMat);
+        log.rotation.set(0, rng() * 6.28, Math.PI / 2 + (rng() - 0.5) * 0.10);
+        log.position.set(x, floorH(x, z) + rad * 0.72, z);
+        log.castShadow = false;
+        debrisGroup.add(log);
+        const moss = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.9, rad * 1.02, len * 0.94, 9, 1, true, 0, Math.PI), mossMat);
+        moss.rotation.copy(log.rotation);
+        moss.position.copy(log.position).add(new THREE.Vector3(0, rad * 0.16, 0));
+        debrisGroup.add(moss);
       }
     }
 
@@ -2270,7 +2342,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       new THREE.MeshStandardMaterial({ color: 0x5c2c22, roughness: 0.64 })];
     const skinDarkMat = new THREE.MeshStandardMaterial({ color: 0x6d2b25, roughness: 0.66 });
     const hornMat = new THREE.MeshStandardMaterial({ color: 0x7d715d, roughness: 0.58 });
-    const armorMat = new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 0.58, metalness: 0.45 });
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x3a352c, roughness: 0.52, metalness: 0.5 });
     const kiltMat = new THREE.MeshStandardMaterial({ color: 0x2e2a20, roughness: 0.95 });
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff8a2a });
     const fangMat = new THREE.MeshStandardMaterial({ color: 0xe8ddc6, roughness: 0.45 });
