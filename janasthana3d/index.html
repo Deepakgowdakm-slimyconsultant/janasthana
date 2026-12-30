@@ -634,6 +634,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         e.root.visible = true;
         e.root.position.set(sp.x, 0, sp.z);
         e.root.rotation.y = sp.ry;
+        e.root.scale.setScalar(0.93 + (i % 5) * 0.052);
         e.bodyPivot.rotation.set(0, 0, 0);
         e.bodyPivot.position.y = 0;
         e.leftLeg.rotation.x = -0.35 + (i % 3) * 0.12;
@@ -692,9 +693,69 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     return tex;
   }
 
+  // Character ramp: five bands with a raised floor, so a back-lit body keeps three
+  // readable tones instead of collapsing into one. Cool in shadow, warm in light.
+  function characterRamp(floor) {
+    const f = floor === undefined ? 0.38 : floor;
+    const bands = [
+      [0.42, 0.40, 0.44], [0.62, 0.56, 0.57], [0.82, 0.74, 0.71],
+      [0.95, 0.88, 0.82], [1.00, 1.00, 1.00]
+    ];
+    const data = new Uint8Array(bands.length * 4);
+    for (let i = 0; i < bands.length; i++) {
+      for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.round(255 * Math.min(1, bands[i][c] * (i === 0 ? f / 0.38 : 1)));
+      data[i * 4 + 3] = 255;
+    }
+    const tex = new THREE.DataTexture(data, bands.length, 1, THREE.RGBAFormat);
+    tex.minFilter = THREE.NearestFilter; tex.magFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false; tex.needsUpdate = true;
+    return tex;
+  }
+
+  // Two-step rim in view space: the figure keeps a lit edge at every angle of the orbit,
+  // which is what stops the back of the character from going to mud. Composes with any
+  // onBeforeCompile the material already has (the cloth wind, for instance).
+  function addCelRim(mat, strength, hex, wrap, wrapHex) {
+    if (!mat || mat.userData.celRim) return mat;
+    mat.userData.celRim = true;
+    const prev = mat.onBeforeCompile;
+    const rimColor = new THREE.Color(hex === undefined ? 0xffb877 : hex);
+    const str = strength === undefined ? 0.55 : strength;
+    const wrapColor = new THREE.Color(wrapHex === undefined ? 0xffd0a0 : wrapHex);
+    const wrapStr = wrap === undefined ? 0.0 : wrap;
+    mat.onBeforeCompile = (sh, rndr) => {
+      if (prev) prev(sh, rndr);
+      sh.uniforms.uRimColor = { value: rimColor };
+      sh.uniforms.uRimStrength = { value: str };
+      sh.uniforms.uWrapColor = { value: wrapColor };
+      sh.uniforms.uWrapStrength = { value: wrapStr };
+      sh.vertexShader = 'varying vec3 vCelV;\nvarying vec3 vCelN;\n' + sh.vertexShader
+        .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvCelN = normalize( transformedNormal );')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvCelV = -mvPosition.xyz;');
+      sh.fragmentShader = 'varying vec3 vCelV;\nvarying vec3 vCelN;\nuniform vec3 uRimColor;\nuniform float uRimStrength;\nuniform vec3 uWrapColor;\nuniform float uWrapStrength;\n' + sh.fragmentShader.replace(
+        '#include <lights_fragment_end>',
+        ['#include <lights_fragment_end>',
+         'float celFres = 1.0 - clamp( dot( normalize( vCelN ), normalize( vCelV ) ), 0.0, 1.0 );',
+         'float celA = step( 0.62, celFres );',
+         'float celB = step( 0.84, celFres );',
+         'reflectedLight.directDiffuse += uRimColor * uRimStrength * ( celA + celB * 0.9 );',
+         // A modelling key locked to the view: thirty degrees off axis, above the eyeline.
+         // The scene key is fixed, so a body turned away from it would otherwise sit in one
+         // flat tone; this keeps a band edge on the form at every angle of the orbit.
+         'vec3 celL = normalize( vec3( -0.42, 0.34, 1.0 ) );',
+         'float celD = dot( normalize( vCelN ), celL );',
+         'float celW = smoothstep( -0.10, 0.10, celD ) * 0.62 + smoothstep( 0.42, 0.58, celD ) * 0.38;',
+         'reflectedLight.directDiffuse += uWrapColor * uWrapStrength * celW;'].join('\n')
+      );
+    };
+    mat.customProgramCacheKey = () => 'celrim' + str + (prev ? 'w' : '');
+    mat.needsUpdate = true;
+    return mat;
+  }
+
   function celify(root, opts) {
     opts = opts || {};
-    const ramp = api._ramp || (api._ramp = makeRampTexture());
+    const ramp = opts.ramp || api._ramp || (api._ramp = makeRampTexture());
     const cache = new Map();
     const outlineColor = new THREE.Color(0x120d0b);
     const toToon = (m) => {
@@ -724,6 +785,27 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     return root;
   }
 
+  // Rama's skin, in one place. The GLTF lands after applyCelLook() has already run, so the
+  // tone pass has to be callable from both sides and it must survive a celify() rebuild.
+  function ramaSkinTone() {
+    if (!ramaModel || !ramaModel.userData.skinMeshes) return;
+    const ramp = characterRamp();
+    for (const o of ramaModel.userData.skinMeshes) {
+      const m = o.material;
+      if (!m || !m.isMeshToonMaterial) continue;
+      if (!m.userData.ramaTone) {
+        // the source body map is painted bright and the key light is a hot orange, so the
+        // top of it clipped to a flat glow. Dim the albedo and cool it so the warm key
+        // lands on a skin tone instead of a saturated orange; the map keeps the form.
+        m.color.setRGB(0.255, 0.235, 0.245);
+        m.userData.ramaTone = true;
+      }
+      m.gradientMap = ramp;
+      m.needsUpdate = true;
+      if (!m.userData.ramaRim) { addCelRim(m, 0.07, 0xffd9a0, 0.16, 0xffcf9a); m.userData.ramaRim = true; }
+    }
+  }
+
   function applyCelLook() {
     if (!scene.background || !scene.background.isTexture) {
       const skyC = document.createElement('canvas'); skyC.width = 8; skyC.height = 128;
@@ -740,6 +822,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     if (backdropMat && backdropMat.color) { backdropMat.color.setRGB(1.9, 1.9, 1.9); }
     scene.add(new THREE.AmbientLight(0xffc98a, 0.75));
     if (ramaGroup) celify(ramaGroup, { outlineScale: 1.075 });
+    // celify() rebuilds Rama's materials from the source body map, and that map is what
+    // carries the face and the muscle form. Forcing one skin hex over it is what turned the
+    // figure into a flat orange mass, so the pass below adds only the raised-floor ramp and
+    // the modelling rim, and leaves the source colour alone. Running it here, after the
+    // rebuild, also makes the result independent of whether the GLTF landed first.
+    ramaSkinTone();
     if (ramaBowSmall) ramaBowSmall.visible = false;
     if (heroRig) {
       heroRig.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial) {
@@ -751,7 +839,17 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         o.add(hull);
       } });
     }
-    for (const e of (enemyPool || [])) if (e && e.root) celify(e.root, { outlineScale: 1.05 });
+    // Rakshasas: every limb used to carry its own ink hull, which drew a line at every
+    // joint and made them read as stacked parts. They get form from a rim and a modelling
+    // band instead, so the silhouette is one creature.
+    for (const e of (enemyPool || [])) {
+      if (!e || !e.root) continue;
+      celify(e.root, { outline: false, ramp: characterRamp() });
+      e.root.traverse((o) => {
+        if (!o.isMesh || !o.material || !o.material.isMeshToonMaterial) return;
+        addCelRim(o.material, 0.12, 0xff8a4a, 0.0, 0xffb070);
+      });
+    }
     // painted plates instead of a modelled forest: drop the instanced trees, keep the ground
     scene.traverse((o) => { if (o.isInstancedMesh) o.visible = true; });
   }
@@ -912,7 +1010,18 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     hero,
     heroOrbit,
     renderOnce,
+    // Park the camera anywhere and render one frame: inspection and close-up stills.
+    cam(px, py, pz, tx, ty, tz, fov) {
+      if (!api.ready) return false;
+      camera.position.set(px, py, pz);
+      camTarget.set(tx, ty, tz);
+      if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      camera.lookAt(camTarget);
+      if (composer) composer.render(); else renderer.render(scene, camera);
+      return true;
+    },
     audio: audioStart,
+    modelReady: () => !!(ramaModel && ramaModel.visible),
     captureMode,
     applyCelLook,
     state() {
@@ -1444,6 +1553,32 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       roughness: 0.95, flatShading: true
     });
     folMat.onBeforeCompile = leafMat.onBeforeCompile;
+
+    // The layer that meets the lens needs finer leaves than the masses behind it: the same
+    // cluster texture at 3x3 puts palm-sized leaves on a blob a metre from the camera.
+    const folTexNear = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 512;
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, 512, 512);
+      for (let i = 0; i < 1500; i++) {
+        const x = Math.random() * 512, y = Math.random() * 512;
+        const w = 7 + Math.random() * 13, h = w * (0.40 + Math.random() * 0.38);
+        const a = Math.random() * Math.PI;
+        const l = 0.5 + Math.random() * 0.5;
+        g.save(); g.translate(x, y); g.rotate(a);
+        g.fillStyle = `rgba(${Math.round(66 * l)},${Math.round(96 * l)},${Math.round(60 * l)},1)`;
+        g.beginPath(); g.ellipse(0, 0, w * 0.5, h * 0.5, 0, 0, 6.2832); g.fill();
+        g.restore();
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 4);
+      return t;
+    })();
+    const folMatNear = new THREE.MeshStandardMaterial({
+      color: 0xffffff, map: folTexNear, alphaTest: 0.5, side: THREE.DoubleSide,
+      roughness: 0.95, flatShading: true
+    });
+    folMatNear.onBeforeCompile = leafMat.onBeforeCompile;
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 0.95 });
 
     // 3 broken chariot wheels (torus + 10 spokes + hub, tilted)
@@ -1695,7 +1830,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       const canopyIM = new THREE.InstancedMesh(blob, folMat, 90);
       const midIM = new THREE.InstancedMesh(blob, folMat, 120);
       const underIM = new THREE.InstancedMesh(blob, folMat, 150);
-      const detailIM = new THREE.InstancedMesh(blob, folMat, 320);
+      const detailIM = new THREE.InstancedMesh(blob, folMat, 540);
+      const nearIM = new THREE.InstancedMesh(blob, folMatNear, 420);
       const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), vv = new THREE.Vector3(), ss = new THREE.Vector3();
       for (let i = 0; i < 90; i++) {
         const a = rng() * Math.PI * 2, r = 11 + rng() * 23;
@@ -1713,9 +1849,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
           ss.set(sc * 1.35, sc * 0.8, sc * 1.3));
         midIM.setMatrixAt(i, mm);
       }
-      for (let i = 0; i < 320; i++) {
+      for (let i = 0; i < 540; i++) {
         const a = rng() * Math.PI * 2, r = 2.4 + rng() * 9;
-        const sc = 0.15 + rng() * 0.42;
+        const sc = 0.075 + rng() * 0.185;
         mm.compose(vv.set(Math.cos(a) * r, sc * 0.7, Math.sin(a) * r),
           qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
           ss.set(sc * 1.3, sc * 0.85, sc * 1.25));
@@ -1729,9 +1865,19 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
           ss.set(sc * 1.4, sc * 0.9, sc * 1.3));
         underIM.setMatrixAt(i, mm);
       }
-      canopyIM.instanceMatrix.needsUpdate = midIM.instanceMatrix.needsUpdate = underIM.instanceMatrix.needsUpdate = detailIM.instanceMatrix.needsUpdate = true;
+      // near foliage: small clusters crowded round the camera's orbit, so the leaves that
+      // pass the lens are the same size as the ones further back
+      for (let i = 0; i < 420; i++) {
+        const a = rng() * Math.PI * 2, r = 2.3 + rng() * 7.2;
+        const sc = 0.085 + rng() * 0.20;
+        mm.compose(vv.set(Math.cos(a) * r, sc * 0.6 + rng() * 0.35, Math.sin(a) * r),
+          qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
+          ss.set(sc * 1.45, sc * 0.9, sc * 1.35));
+        nearIM.setMatrixAt(i, mm);
+      }
+      canopyIM.instanceMatrix.needsUpdate = midIM.instanceMatrix.needsUpdate = underIM.instanceMatrix.needsUpdate = detailIM.instanceMatrix.needsUpdate = nearIM.instanceMatrix.needsUpdate = true;
       const cvar = new THREE.Color();
-      for (const m of [canopyIM, midIM, underIM, detailIM]) {
+      for (const m of [canopyIM, midIM, underIM, detailIM, nearIM]) {
         m.castShadow = false; m.receiveShadow = false;
         for (let i = 0; i < m.count; i++) {
           const h = 0.31 + rng() * 0.12, sat = 0.16 + rng() * 0.20, lig = 0.070 + rng() * 0.085;
@@ -2072,10 +2218,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   // Hunched, heavy, horned: dark red hide, iron plate with rivets, ragged kilt,
   // clawed hands, a spiked mace. Parts are merged per material so a wave stays cheap.
   function buildEnemyPool(shadowGeo, shadowTex) {
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0x6e3229, roughness: 0.62 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0x4e241d, roughness: 0.66 });
+    const skinVariants = [skinMat,
+      new THREE.MeshStandardMaterial({ color: 0x40201b, roughness: 0.68 }),
+      new THREE.MeshStandardMaterial({ color: 0x5c2c22, roughness: 0.64 })];
     const skinDarkMat = new THREE.MeshStandardMaterial({ color: 0x6d2b25, roughness: 0.66 });
-    const armorMat = new THREE.MeshStandardMaterial({ color: 0x54524d, roughness: 0.36, metalness: 0.72 });
-    const kiltMat = new THREE.MeshStandardMaterial({ color: 0x3f3a2b, roughness: 0.94 });
+    const hornMat = new THREE.MeshStandardMaterial({ color: 0x7d715d, roughness: 0.58 });
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x3c3a36, roughness: 0.44, metalness: 0.55 });
+    const kiltMat = new THREE.MeshStandardMaterial({ color: 0x2e2a20, roughness: 0.95 });
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff8a2a });
     const fangMat = new THREE.MeshStandardMaterial({ color: 0xe8ddc6, roughness: 0.45 });
     const clawMat = new THREE.MeshStandardMaterial({ color: 0x2a2320, roughness: 0.6 });
@@ -2101,11 +2251,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     // horns, ears, fangs and claws in their own materials
     const hornParts = [];
     for (const s of [-1, 1]) {
-      const h1 = new THREE.ConeGeometry(0.035, 0.17, 6);
-      h1.rotateZ(s * 0.55); h1.rotateX(-0.25); h1.translate(0.085 * s, 0.90, 0.01);
+      const h1 = new THREE.ConeGeometry(0.026, 0.235, 6);
+      h1.rotateZ(s * 0.42); h1.rotateX(-0.18); h1.translate(0.072 * s, 0.925, 0.01);
       hornParts.push(h1);
-      const ear = new THREE.ConeGeometry(0.030, 0.10, 5);
-      ear.rotateZ(s * 1.15); ear.translate(0.16 * s, 0.775, -0.01);
+      const ear = new THREE.ConeGeometry(0.026, 0.085, 5);
+      ear.rotateZ(s * 1.05); ear.translate(0.152 * s, 0.790, -0.01);
       hornParts.push(ear);
     }
     const hornGeo = mergeGeometries(hornParts);
@@ -2131,20 +2281,20 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
     // armour: chest plate, two shoulder caps with spikes, waist band, all in iron
     const armorParts = [];
-    const plate = new THREE.BoxGeometry(0.50, 0.40, 0.34);
-    plate.translate(0, 0.47, 0.06);
+    const plate = new THREE.BoxGeometry(0.42, 0.34, 0.31);
+    plate.translate(0, 0.45, 0.07);
     armorParts.push(plate);
-    const plateLip = new THREE.BoxGeometry(0.54, 0.06, 0.38);
-    plateLip.translate(0, 0.28, 0.06);
+    const plateLip = new THREE.BoxGeometry(0.46, 0.05, 0.35);
+    plateLip.translate(0, 0.28, 0.07);
     armorParts.push(plateLip);
     for (const s of [-1, 1]) {
       const cap = new THREE.SphereGeometry(0.115, 10, 8);
       cap.scale(1.2, 0.85, 1.1);
-      cap.translate(0.40 * s, 0.58, 0);
+      cap.translate(0.355 * s, 0.575, 0);
       armorParts.push(cap);
       const spike = new THREE.ConeGeometry(0.035, 0.13, 5);
       spike.rotateZ(s * -0.5);
-      spike.translate(0.46 * s, 0.68, 0);
+      spike.translate(0.415 * s, 0.665, 0);
       armorParts.push(spike);
     }
     for (let i = 0; i < 10; i++) {
@@ -2162,8 +2312,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     kiltParts.push(skirt);
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2;
-      const strip = new THREE.BoxGeometry(0.055, 0.20 + (i % 3) * 0.06, 0.02);
-      strip.translate(Math.sin(a) * 0.28, -0.14, Math.cos(a) * 0.28);
+      const strip = new THREE.BoxGeometry(0.040, 0.16 + (i % 3) * 0.05, 0.016);
+      strip.translate(Math.sin(a) * 0.263, -0.15, Math.cos(a) * 0.263);
       kiltParts.push(strip);
     }
     const kiltGeo = mergeGeometries(kiltParts);
@@ -2219,6 +2369,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         kilt: new THREE.MeshStandardMaterial({ color: 0x302d1f, roughness: 0.96, transparent: true, opacity: 1 }),
         eye: new THREE.MeshBasicMaterial({ color: 0xe0661c, transparent: true, opacity: 1 }),
         fang: new THREE.MeshStandardMaterial({ color: 0xe8ddc6, roughness: 0.45, transparent: true, opacity: 1 }),
+        horn: new THREE.MeshStandardMaterial({ color: 0x9c8d74, roughness: 0.52, transparent: true, opacity: 1 }),
         shadow: new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.6, depthWrite: false })
       };
 
@@ -2251,7 +2402,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       const armorMesh = new THREE.Mesh(armorGeo, armorMat);
       torsoGroup.add(armorMesh);
 
-      const hornMesh = new THREE.Mesh(hornGeo, skinDarkMat);
+      const hornMesh = new THREE.Mesh(hornGeo, hornMat);
       torsoGroup.add(hornMesh);
 
       const fangsMesh = new THREE.Mesh(fangGeo, fangMat);
@@ -2261,13 +2412,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       torsoGroup.add(eyesMesh);
 
       const leftArm = new THREE.Mesh(armGeo, skinMat);
-      leftArm.position.set(-0.42, 0.52, 0);
-      leftArm.rotation.z = 0.14;
+      leftArm.position.set(-0.345, 0.535, 0.005);
+      leftArm.rotation.z = 0.09;
       torsoGroup.add(leftArm);
 
       const rightArmPivot = new THREE.Group();
-      rightArmPivot.position.set(0.42, 0.52, 0);
-      rightArmPivot.rotation.z = -0.14;
+      rightArmPivot.position.set(0.345, 0.535, 0.005);
+      rightArmPivot.rotation.z = -0.09;
       const rightArmMesh = new THREE.Mesh(armGeo, skinMat);
       rightArmPivot.add(rightArmMesh);
       const clawsR = new THREE.Mesh(clawGeo, clawMat);
@@ -2284,10 +2435,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         x: 0, z: 0, speed: 3.0, walkPhase: 0, attackCd: 0, swingAnim: 0,
         root, bodyPivot, torsoGroup, leftLeg, rightLeg, leftArm, rightArmPivot,
         shadowMesh,
-        skinMeshes: [leftLeg, rightLeg, bodyMesh, hornMesh, leftArm, rightArmMesh],
+        skinMeshes: [leftLeg, rightLeg, bodyMesh, leftArm, rightArmMesh],
         armorMeshes: [armorMesh, maceMesh, clawsR],
         kiltMesh, eyesMesh, fangsMesh,
-        sharedMats: { skin: skinMat, armor: armorMat, kilt: kiltMat, eye: eyeMat, fang: fangMat, shadow: fadeMats.shadow },
+        hornMesh,
+        sharedMats: { skin: skinVariants[i % skinVariants.length], armor: armorMat, kilt: kiltMat, eye: eyeMat, fang: fangMat, horn: hornMat, shadow: fadeMats.shadow },
         fadeMats
       });
     }
@@ -2300,6 +2452,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     e.kiltMesh.material = m.kilt;
     e.eyesMesh.material = m.eye;
     e.fangsMesh.material = m.fang;
+    if (e.hornMesh) e.hornMesh.material = m.horn;
     e.shadowMesh.material = m.shadow;
   }
 
@@ -2420,6 +2573,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       e.bodyPivot.position.y = 0;
       e.root.position.set(e.x, 0, e.z);
       e.root.rotation.y = Math.atan2(-(ramaPos.x - e.x), -(ramaPos.z - e.z));
+      e.root.scale.setScalar(0.92 + Math.random() * 0.24);
       e.root.visible = true;
       aliveCount++;
       return true;
@@ -3196,28 +3350,57 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     ramaModel.position.set(0, 0, 0);
     ramaModel.rotation.set(0, 0.15, 0);
     if (!ramaModel.userData.cel) {
-      celify(ramaModel, { outlineScale: 1.012 });
-      ramaModel.traverse((o) => { if (o.isMesh && o.material && o.material.color) o.material.color.setHex(0x7d563c); });
+      // Read the part off the source material before celify swaps them: the body, the
+      // eyes and the inner hair each need their own tone, not one flat skin hex.
+      const roles = [];
+      ramaModel.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        const tag = (o.material.name || '') + ' ' + (o.material.map ? (o.material.map.name || '') : '');
+        roles.push([o, /eye/i.test(tag) ? 'eye' : /hair/i.test(tag) ? 'hair' : 'skin']);
+      });
+      celify(ramaModel, { outlineScale: 1.012, ramp: characterRamp() });
+      for (const [o, role] of roles) {
+        const m = o.material;
+        if (!m) continue;
+        if (role === 'eye') {
+          m.color.setHex(0xd9d3c9);
+          m.gradientMap = characterRamp(0.62);
+        } else if (role === 'hair') {
+          m.color.setHex(0x241a13);
+        }
+        // skin: no colour override and no rim here; applyCelLook() owns that, once
+        m.needsUpdate = true;
+      }
+      ramaModel.userData.skinMeshes = roles.filter((r) => r[1] === 'skin').map((r) => r[0]);
+      ramaSkinTone();
       ramaModel.userData.cel = true;
     }
     poseArcher(drawPhase);
     if (!ramaModel.userData.clothes) {
       const rampT = api._ramp || makeRampTexture();
-      const cloth = new THREE.MeshToonMaterial({ color: 0x6d5228, gradientMap: rampT, side: THREE.DoubleSide });
-      const dark = new THREE.MeshToonMaterial({ color: 0x43301c, gradientMap: rampT, side: THREE.DoubleSide });
+      const rampC = characterRamp();
+      const cloth = new THREE.MeshToonMaterial({ color: 0x4c3823, gradientMap: rampC, side: THREE.DoubleSide });
+      const clothFold = new THREE.MeshToonMaterial({ color: 0x4c3823, gradientMap: rampC, side: THREE.DoubleSide, vertexColors: true });
+      const dark = new THREE.MeshToonMaterial({ color: 0x332512, gradientMap: rampC, side: THREE.DoubleSide });
       const gold = new THREE.MeshStandardMaterial({ color: 0xb98a3c, roughness: 0.45, metalness: 0.65 });
       const g = new THREE.Group();
-      cloth.onBeforeCompile = (sh) => {
-        sh.uniforms.uTime = { value: 0 };
-        windUniforms.push(sh.uniforms.uTime);
-        sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace(
-          '#include <begin_vertex>',
-          ['#include <begin_vertex>',
-           'float sag = clamp((0.40 - position.y) * 1.6, 0.0, 1.0);',
-           'transformed.x += sin(uTime * 2.1 + position.y * 3.0 + position.z * 2.0) * 0.035 * sag;',
-           'transformed.z += cos(uTime * 1.7 + position.x * 2.5) * 0.030 * sag;'].join('\n')
-        );
+      const addWind = (mat) => {
+        mat.onBeforeCompile = (sh) => {
+          sh.uniforms.uTime = { value: 0 };
+          windUniforms.push(sh.uniforms.uTime);
+          sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace(
+            '#include <begin_vertex>',
+            ['#include <begin_vertex>',
+             'float sag = clamp((0.40 - position.y) * 1.6, 0.0, 1.0);',
+             'transformed.x += sin(uTime * 2.1 + position.y * 3.0 + position.z * 2.0) * 0.035 * sag;',
+             'transformed.z += cos(uTime * 1.7 + position.x * 2.5) * 0.030 * sag;'].join('\n')
+          );
+        };
       };
+      addWind(cloth); addWind(clothFold);
+      addCelRim(cloth, 0.10, 0xffd9a0, 0.10, 0xffcf9a);
+      addCelRim(clothFold, 0.10, 0xffd9a0, 0.10, 0xffcf9a);
+      addCelRim(dark, 0.08, 0xffd9a0, 0.06, 0xffcf9a);
       // pleated dhoti: radial pleats that deepen toward the hem, so it is cloth and not a cone
       const dgeo = new THREE.CylinderGeometry(0.205, 0.285, 0.54, 64, 8, true);
       {
@@ -3231,8 +3414,19 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
           pos.setXYZ(i, x * pleat * taper, y, z * pleat * taper);
         }
         dgeo.computeVertexNormals();
+        // folds read as cloth: the valleys between pleats sit a band darker, the hem is dirty
+        const vcol = new Float32Array(pos.count * 3);
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+          const th = Math.atan2(z, x);
+          const drop = Math.min(1, Math.max(0, (0.27 - y) / 0.54));
+          const crest = 0.5 + 0.5 * Math.sin(th * 9.0);
+          const v = (0.60 + 0.40 * crest) * (0.80 + 0.20 * (1 - drop));
+          vcol[i * 3] = vcol[i * 3 + 1] = vcol[i * 3 + 2] = v;
+        }
+        dgeo.setAttribute('color', new THREE.BufferAttribute(vcol, 3));
       }
-      const dhoti = new THREE.Mesh(dgeo, cloth);
+      const dhoti = new THREE.Mesh(dgeo, clothFold);
       dhoti.position.y = 0.78;
       g.add(dhoti);
       // hem band and a darker under-cloth so the leg line reads
