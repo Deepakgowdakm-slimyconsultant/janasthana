@@ -1059,6 +1059,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     // inspection hooks for the living-forest pass
     windGust: 0,
     dustCount() { return dustPool ? dustPool.filter((d) => d.visible).length : -1; },
+    frameMs() { return +(1000 / (fps || 1)).toFixed(1); },
+    draws() { return renderer.info.render.calls; },
+    tris() { return renderer.info.render.triangles; },
     start() {
       if (!api.ready) return;
       if (mode === 'title' || mode === 'gameover') {
@@ -1315,8 +1318,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   const windUniforms = [];
   const gustUniforms = [];
   const WIND = { gust: 0.35, t: 0 };
-  const camRay = new THREE.Raycaster();
-  const camOccluders = [];
+
   let leafSystem = null;
   let agniRingMesh, agniRingMat, agniGlowMesh, agniGlowMat;
 
@@ -1895,7 +1897,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     crownIM.castShadow = false;
     debrisGroup.add(trunkIM);
     debrisGroup.add(crownIM);
-    camOccluders.push(trunkIM);
 
     // The thicket that closes the clearing. Without it the tree ring simply stopped and
     // the player walked out onto bare ground; the edge should read as forest thickening.
@@ -1922,7 +1923,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       hedgeIM.instanceMatrix.needsUpdate = true;
       hedgeIM.frustumCulled = false;
       debrisGroup.add(hedgeIM);
-      camOccluders.push(hedgeIM);
       const NT = 48;
       const hedgeTrunks = new THREE.InstancedMesh(ringTrunkGeo, trunkMat, NT);
       for (let i = 0; i < NT; i++) {
@@ -1937,7 +1937,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       }
       hedgeTrunks.instanceMatrix.needsUpdate = true;
       debrisGroup.add(hedgeTrunks);
-      camOccluders.push(hedgeTrunks);
     }
 
     // Leaves that detach and drift: a soft particle field around the clearing
@@ -1999,7 +1998,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       for (let i = 0; i < 120; i++) {
         const a = rng() * Math.PI * 2, r = 11 + rng() * 24;
         const sc = 1.2 + rng() * 1.9;
-        mm.compose(vv.set(Math.cos(a) * r, 3.4 + rng() * 5.0, Math.sin(a) * r),
+        mm.compose(vv.set(Math.cos(a) * r, 4.9 + rng() * 4.4, Math.sin(a) * r),
           qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
           ss.set(sc * 1.35, sc * 0.8, sc * 1.3));
         midIM.setMatrixAt(i, mm);
@@ -2041,9 +2040,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         m.instanceColor.needsUpdate = true;
         debrisGroup.add(m);
       }
-      // the brush itself blocks the lens at the edge of the clearing, so the camera has to
-      // know about it too, not just the trunks
-      for (const m of [midIM, underIM, detailIM, nearIM]) camOccluders.push(m);
+      // no per-instance raycast against the brush: it cost more than it was worth. The
+      // camera is held inside the clearing radially instead, and the mid layer sits high
+      // enough that it does not hang into the lens.
     }
 
     // ---- forest floor: leaf litter, pebbles, fallen logs
@@ -3422,12 +3421,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         const tproj = Math.max(0, Math.min(len, (e.x - ramaPos.x) * ux + (e.z - ramaPos.z) * uz));
         const cx = ramaPos.x + ux * tproj, cz = ramaPos.z + uz * tproj;
         if (Math.hypot(e.x - cx, e.z - cz) < 0.85) allowed = Math.min(allowed, Math.max(1.25, tproj - 0.55));
-      }
-      if (camOccluders.length) {
-        camRay.set(new THREE.Vector3(ramaPos.x, pivotY, ramaPos.z), new THREE.Vector3(ux, uy, uz));
-        camRay.far = len;
-        const hits = camRay.intersectObjects(camOccluders, false);
-        if (hits.length) allowed = Math.min(allowed, Math.max(1.25, hits[0].distance - 0.4));
       }
       if (allowed < len - 0.01) {
         pulledIn = true;
