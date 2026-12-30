@@ -879,7 +879,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       // One path for his colour: this albedo, whatever else happens to the material. The
       // sheet map modulates it with pores and muscle; nothing else sets his tint.
       if (!m.userData.ramaTone) {
-        m.color.setRGB(0.92, 0.86, 0.84);
+        m.color.setRGB(0.60, 0.50, 0.44);
         m.userData.ramaTone = true;
       }
       m.gradientMap = ramp;
@@ -1905,6 +1905,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         shaft.position.set(Math.cos(a) * r, 6.5, Math.sin(a) * r);
         shaft.rotation.y = rng() * 3;
         shaft.userData.shaft = true;
+        shaft.userData.shaftR = w * 0.75 + 1.2;
         debrisGroup.add(shaft);
       }
     }
@@ -3263,7 +3264,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
     // a light shaft seen from inside blows out to a white blob: hide the ones we are standing in
     if (!window.__shafts) { window.__shafts = []; scene.traverse((o) => { if (o.userData && o.userData.shaft) window.__shafts.push(o); }); }
-    for (const sh of window.__shafts) sh.visible = sh.position.distanceTo(camera.position) > 2.6;
+    // measured across the ground: a shaft is a tall plane, so its centre is always metres
+    // above the camera and a 3D distance test never fires. Hide the ones we stand under.
+    for (const sh of window.__shafts) {
+      const dx = sh.position.x - camera.position.x, dz = sh.position.z - camera.position.z;
+      sh.visible = Math.sqrt(dx * dx + dz * dz) > (sh.userData.shaftR || 3.5);
+    }
     // one gust every ~5 s, building and dying, with a slow second swell under it
     const gust = Math.pow(0.5 + 0.5 * Math.sin(tsec * 1.24 - 1.2), 2.4) * 0.85
                + 0.15 * (0.5 + 0.5 * Math.sin(tsec * 0.37));
