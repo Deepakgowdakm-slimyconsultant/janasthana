@@ -3777,6 +3777,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     const breath = Math.sin(t * 1.45);              // a breath about every 4.3 s
     const shift = Math.sin(t * 0.31);               // weight from one leg to the other
     const wind = WIND.gust;
+    // poseArcher resets the bones it owns; these ones it does not, so they have to be put
+    // back to rest first or every frame's offset stacks and he folds forward
+    for (const nm of ['hips', 'spine_01', 'shoulder_r', 'shoulder_l']) {
+      const bn = b[nm];
+      if (bn && bn.userData.rest) bn.quaternion.copy(bn.userData.rest);
+    }
     if (b.spine_02) b.spine_02.rotateX(0.011 * breath * still);
     if (b.spine_03) b.spine_03.rotateX(0.014 * breath * still);
     if (b.shoulder_r) b.shoulder_r.rotateZ(-0.020 * breath * still);
