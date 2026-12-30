@@ -518,7 +518,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   const BATTLEFIELD_URL = '../art/environments/janasthana-battlefield.jpg';
 
   const ARENA_RADIUS = 60;
-  const PLAY_RADIUS = 15.5;        // the thicket that closes the clearing
+  const PLAY_RADIUS = 10.5;        // the thicket that closes the clearing
   const RAK_WINDUP = 0.55;         // the tell before a strike lands
   const RAMA_SPEED = 5.2;
   // model-space direction the drawn bow points (poseArcher's bow hand position)
@@ -1909,7 +1909,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       const hm = new THREE.Matrix4(), hq = new THREE.Quaternion(), hv = new THREE.Vector3(), hs = new THREE.Vector3();
       for (let i = 0; i < N_HEDGE; i++) {
         const a = (i / N_HEDGE) * Math.PI * 2 + rng() * 0.08;
-        const r = 15.2 + rng() * 3.6;
+        const r = 12.2 + rng() * 2.8;
         const h = 1.5 + rng() * 2.4;
         hq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28);
         hm.compose(
@@ -1927,7 +1927,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       const hedgeTrunks = new THREE.InstancedMesh(ringTrunkGeo, trunkMat, NT);
       for (let i = 0; i < NT; i++) {
         const a = (i / NT) * Math.PI * 2 + rng() * 0.14;
-        const r = 15.5 + rng() * 2.4;
+        const r = 12.4 + rng() * 2.0;
         hm.compose(
           hv.set(Math.cos(a) * r, 0, Math.sin(a) * r),
           hq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
@@ -2791,7 +2791,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       // instead of queueing in front of the camera.
       spawnAngle += 2.399963;
       const ang = spawnAngle + (Math.random() - 0.5) * 0.7;
-      const dist = 9.5 + Math.random() * 4.2;
+      const dist = 7.4 + Math.random() * 2.2;
       e.x = ramaPos.x + Math.cos(ang) * dist;
       e.z = ramaPos.z + Math.sin(ang) * dist;
       const er = Math.hypot(e.x, e.z);
@@ -3429,6 +3429,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       if (allowed < len - 0.01) {
         pulledIn = true;
         camDesired.set(ramaPos.x + ux * allowed, Math.max(0.75, pivotY + uy * allowed), ramaPos.z + uz * allowed);
+      }
+      // the brush wall is opaque, so the camera stays inside the clearing too
+      const camRLimit = 11.9;
+      const camR = Math.hypot(camDesired.x, camDesired.z);
+      if (camR > camRLimit) {
+        const k = camRLimit / camR;
+        camDesired.x *= k; camDesired.z *= k;
+        pulledIn = true;
       }
     }
     camera.position.lerp(camDesired, pulledIn ? 1 - Math.exp(-30 * dt) : followT);
