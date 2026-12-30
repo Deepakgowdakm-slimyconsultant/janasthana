@@ -2224,7 +2224,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       new THREE.MeshStandardMaterial({ color: 0x5c2c22, roughness: 0.64 })];
     const skinDarkMat = new THREE.MeshStandardMaterial({ color: 0x6d2b25, roughness: 0.66 });
     const hornMat = new THREE.MeshStandardMaterial({ color: 0x7d715d, roughness: 0.58 });
-    const armorMat = new THREE.MeshStandardMaterial({ color: 0x3c3a36, roughness: 0.44, metalness: 0.55 });
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 0.58, metalness: 0.45 });
     const kiltMat = new THREE.MeshStandardMaterial({ color: 0x2e2a20, roughness: 0.95 });
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff8a2a });
     const fangMat = new THREE.MeshStandardMaterial({ color: 0xe8ddc6, roughness: 0.45 });
@@ -2288,13 +2288,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     plateLip.translate(0, 0.28, 0.07);
     armorParts.push(plateLip);
     for (const s of [-1, 1]) {
-      const cap = new THREE.SphereGeometry(0.115, 10, 8);
-      cap.scale(1.2, 0.85, 1.1);
-      cap.translate(0.355 * s, 0.575, 0);
+      const cap = new THREE.SphereGeometry(0.085, 10, 8);
+      cap.scale(1.15, 0.80, 1.05);
+      cap.translate(0.345 * s, 0.565, 0);
       armorParts.push(cap);
-      const spike = new THREE.ConeGeometry(0.035, 0.13, 5);
+      const spike = new THREE.ConeGeometry(0.030, 0.105, 5);
       spike.rotateZ(s * -0.5);
-      spike.translate(0.415 * s, 0.665, 0);
+      spike.translate(0.398 * s, 0.640, 0);
       armorParts.push(spike);
     }
     for (let i = 0; i < 10; i++) {
