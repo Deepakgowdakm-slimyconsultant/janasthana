@@ -1962,7 +1962,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
           q4.setFromEuler(eul),
           s3.set(sc * 1.5, sc, sc * 1.25)
         );
-        litterIM.setMatrixAt(i, mm);
+        litterIM.setMatrixAt(i, m4);
       }
       litterIM.instanceMatrix.needsUpdate = true;
       debrisGroup.add(litterIM);
@@ -1981,7 +1981,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
           q4.setFromEuler(eul.set(rng() * 3, rng() * 6.28, rng() * 3, 'YXZ')),
           s3.set(sc, sc * (0.5 + rng() * 0.4), sc)
         );
-        pebIM.setMatrixAt(i, mm);
+        pebIM.setMatrixAt(i, m4);
       }
       pebIM.instanceMatrix.needsUpdate = true;
       debrisGroup.add(pebIM);
