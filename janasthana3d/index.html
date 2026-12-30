@@ -783,7 +783,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         opacity: m.opacity !== undefined ? m.opacity : 1,
         side: m.side
       });
-      t.userData = Object.assign({}, m.userData || {});
+      // triplanar:false, or triplanarMat() would see the copied flag and skip the copy
+      t.userData = Object.assign({}, m.userData || {}, { triplanar: false });
       if (m.userData && m.userData.tp) {
         const p = m.userData.tp;
         triplanarMat(t, p.texA, p.texB, p.splitY, p.scale, p.gain);
@@ -2764,6 +2765,24 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     }
   }
 
+  // One place that decides what a rakshasa's surfaces look like: assign the material set,
+  // put the sheet's hide and iron on it, then hand it to celify so the drawn mesh carries
+  // the map. Called on every spawn and every death, so no order of boot can leave them bare.
+  function paintEnemyMaterials(e, useFade) {
+    const m = useFade ? e.fadeMats : e.sharedMats;
+    const put = (mat, tex, fb) => {
+      if (!mat || !mat.color) return;
+      if (tex) {
+        mat.color.setRGB(1, 1, 1);
+        if (!mat.userData.tp) triplanarMat(mat, tex, null, null, 9.5, 1.0);
+      } else mat.color.setHex(fb);
+    };
+    put(m.skin, CHAR_TEX.rakSkin, RAK_TONE.skin);
+    put(m.armor, CHAR_TEX.rakArmor, RAK_TONE.armor);
+    put(m.horn, CHAR_TEX.rakArmor, RAK_TONE.horn);
+    celify(e.root, { outline: false, ramp: characterRamp() });
+  }
+
   function setEnemyMaterials(e, useFade) {
     const m = useFade ? e.fadeMats : e.sharedMats;
     for (let i = 0; i < e.skinMeshes.length; i++) e.skinMeshes[i].material = m.skin;
@@ -2773,6 +2792,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     e.fangsMesh.material = m.fang;
     if (e.hornMesh) e.hornMesh.material = m.horn;
     e.shadowMesh.material = m.shadow;
+    paintEnemyMaterials(e, useFade);
   }
 
   function buildArrowPool() {
@@ -4087,18 +4107,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       if (tex) { m.color.setRGB(1, 1, 1); triplanarMat(m, tex, null, null, 9.5, gain); }
       else if (m.color) m.color.setHex(fallback);
     };
-    for (const e of enemyPool) {
-      paint(e.sharedMats.skin, CHAR_TEX.rakSkin, 1.0, RAK_TONE.skin);
-      paint(e.fadeMats.skin, CHAR_TEX.rakSkin, 1.0, RAK_TONE.skin);
-      paint(e.sharedMats.armor, CHAR_TEX.rakArmor, 1.0, RAK_TONE.armor);
-      paint(e.fadeMats.armor, CHAR_TEX.rakArmor, 1.0, RAK_TONE.armor);
-      paint(e.sharedMats.horn, CHAR_TEX.rakArmor, 1.0, RAK_TONE.horn);
-      paint(e.fadeMats.horn, CHAR_TEX.rakArmor, 1.0, RAK_TONE.horn);
-      // put the painted materials back on the meshes, then let celify copy them to toon
-      // (the copy carries the triplanar recipe), so the map reaches the drawn surface
-      setEnemyMaterials(e, false);
-      celify(e.root, { outline: false, ramp: characterRamp() });
-    }
+    for (const e of enemyPool) setEnemyMaterials(e, false);
   }
 
   function loadRamaModel() {
