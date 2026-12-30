@@ -3254,6 +3254,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     requestAnimationFrame(animate);
 
     const tsec = now * 0.001;
+
+    // a light shaft seen from inside blows out to a white blob: hide the ones we are standing in
+    if (!window.__shafts) { window.__shafts = []; debrisGroup.traverse((o) => { if (o.userData && o.userData.shaft) window.__shafts.push(o); }); }
+    for (const sh of window.__shafts) sh.visible = sh.position.distanceTo(camera.position) > 2.6;
     // one gust every ~5 s, building and dying, with a slow second swell under it
     const gust = Math.pow(0.5 + 0.5 * Math.sin(tsec * 1.24 - 1.2), 2.4) * 0.85
                + 0.15 * (0.5 + 0.5 * Math.sin(tsec * 0.37));
