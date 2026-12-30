@@ -783,6 +783,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         opacity: m.opacity !== undefined ? m.opacity : 1,
         side: m.side
       });
+      t.userData = Object.assign({}, m.userData || {});
+      if (m.userData && m.userData.tp) {
+        const p = m.userData.tp;
+        triplanarMat(t, p.texA, p.texB, p.splitY, p.scale, p.gain);
+      }
       cache.set(m, t);
       return t;
     };
@@ -833,6 +838,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   function triplanarMat(mat, texA, texB, splitY, scale, gain) {
     if (!mat || !texA || mat.userData.triplanar) return;
     mat.userData.triplanar = true;
+    mat.userData.tp = { texA, texB, splitY, scale, gain };
     const prev = mat.onBeforeCompile;
     mat.onBeforeCompile = (sh, r) => {
       if (prev) prev(sh, r);
@@ -870,18 +876,16 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     for (const o of ramaModel.userData.skinMeshes) {
       const m = o.material;
       if (!m || !m.isMeshToonMaterial) continue;
+      // One path for his colour: this albedo, whatever else happens to the material. The
+      // sheet map modulates it with pores and muscle; nothing else sets his tint.
       if (!m.userData.ramaTone) {
-        // the source body map is painted bright and the key light is a hot orange, so the
-        // top of it clipped to a flat glow. Dim the albedo and cool it so the warm key
-        // lands on a skin tone instead of a saturated orange; the map keeps the form.
-        m.color.setRGB(0.255, 0.235, 0.245);
+        m.color.setRGB(0.92, 0.86, 0.84);
         m.userData.ramaTone = true;
       }
       m.gradientMap = ramp;
       if (CHAR_TEX.ramaSkin) {
         // the sheet's own skin and dhoti weave, projected from the bind pose
         if (!m.userData.ramaTex) {
-          m.color.setRGB(0.92, 0.86, 0.84);
           triplanarMat(m, CHAR_TEX.ramaSkin, CHAR_TEX.ramaCloth, 0.98, 9.0, 1.05);
           m.userData.ramaTex = true;
         }
@@ -930,10 +934,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     for (const e of (enemyPool || [])) {
       if (!e || !e.root) continue;
       celify(e.root, { outline: false, ramp: characterRamp() });
-      e.root.traverse((o) => {
-        if (!o.isMesh || !o.material || !o.material.isMeshToonMaterial) return;
-        addCelRim(o.material, 0.22, 0x9ec8ff, 0.0, 0xcfe0ff);
-      });
+      // No rim on them: the cool rim plus the raised-floor ramp is what washed their
+      // hide and iron out to cream. Their form comes from the map and the ramp alone.
     }
     // painted plates instead of a modelled forest: drop the instanced trees, keep the ground
     scene.traverse((o) => { if (o.isInstancedMesh) o.visible = true; });
@@ -3256,7 +3258,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     const tsec = now * 0.001;
 
     // a light shaft seen from inside blows out to a white blob: hide the ones we are standing in
-    if (!window.__shafts) { window.__shafts = []; debrisGroup.traverse((o) => { if (o.userData && o.userData.shaft) window.__shafts.push(o); }); }
+    if (!window.__shafts) { window.__shafts = []; scene.traverse((o) => { if (o.userData && o.userData.shaft) window.__shafts.push(o); }); }
     for (const sh of window.__shafts) sh.visible = sh.position.distanceTo(camera.position) > 2.6;
     // one gust every ~5 s, building and dying, with a slow second swell under it
     const gust = Math.pow(0.5 + 0.5 * Math.sin(tsec * 1.24 - 1.2), 2.4) * 0.85
@@ -4052,22 +4054,29 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     });
   }
 
+  // The maps are cut from the rakshasa sheet and already carry its hide and its iron, so the
+  // albedo stays neutral and the map supplies the colour. If a map is missing the material
+  // falls back to that sheet's own hex rather than to white.
+  const RAK_TONE = { skin: 0x4a231c, armor: 0x35302a, horn: 0x6f6555 };
   function paintRakshasaTextures() {
-    if (!CHAR_TEX.rakSkin) return;
     const seen = new Set();
-    const paint = (m, tex, gain, split) => {
+    const paint = (m, tex, gain, fallback) => {
       if (!m || seen.has(m.uuid)) return;
       seen.add(m.uuid);
-      m.color.setRGB(1, 1, 1);
-      triplanarMat(m, tex, null, null, 9.5, gain);
+      if (tex) { m.color.setRGB(1, 1, 1); triplanarMat(m, tex, null, null, 9.5, gain); }
+      else if (m.color) m.color.setHex(fallback);
     };
     for (const e of enemyPool) {
-      paint(e.sharedMats.skin, CHAR_TEX.rakSkin, 1.75, null);
-      paint(e.fadeMats.skin, CHAR_TEX.rakSkin, 1.75, null);
-      paint(e.sharedMats.armor, CHAR_TEX.rakArmor, 1.45, null);
-      paint(e.fadeMats.armor, CHAR_TEX.rakArmor, 1.45, null);
-      paint(e.sharedMats.horn, CHAR_TEX.rakArmor, 1.6, null);
-      paint(e.fadeMats.horn, CHAR_TEX.rakArmor, 1.6, null);
+      paint(e.sharedMats.skin, CHAR_TEX.rakSkin, 1.0, RAK_TONE.skin);
+      paint(e.fadeMats.skin, CHAR_TEX.rakSkin, 1.0, RAK_TONE.skin);
+      paint(e.sharedMats.armor, CHAR_TEX.rakArmor, 1.0, RAK_TONE.armor);
+      paint(e.fadeMats.armor, CHAR_TEX.rakArmor, 1.0, RAK_TONE.armor);
+      paint(e.sharedMats.horn, CHAR_TEX.rakArmor, 1.0, RAK_TONE.horn);
+      paint(e.fadeMats.horn, CHAR_TEX.rakArmor, 1.0, RAK_TONE.horn);
+      // put the painted materials back on the meshes, then let celify copy them to toon
+      // (the copy carries the triplanar recipe), so the map reaches the drawn surface
+      setEnemyMaterials(e, false);
+      celify(e.root, { outline: false, ramp: characterRamp() });
     }
   }
 
