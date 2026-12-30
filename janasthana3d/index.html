@@ -805,6 +805,65 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
   // Rama's skin, in one place. The GLTF lands after applyCelLook() has already run, so the
   // tone pass has to be callable from both sides and it must survive a celify() rebuild.
+
+  // ---- character textures from the reference sheets -------------------------------
+  // The sheets under art/characters were sitting unused. Each texture below is a patch
+  // cut from the character's own sheet with the studio lighting divided out, so what is
+  // left is the weave, the pores and the plate grain, tinted to that sheet's own colour.
+  const CHAR_TEX = { ramaSkin: null, ramaCloth: null, rakSkin: null, rakArmor: null };
+  function loadCharTextures() {
+    const tl = new THREE.TextureLoader();
+    const one = (url) => new Promise((res) => tl.load(url, (t) => {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 4;
+      res(t);
+    }, undefined, () => res(null)));
+    return Promise.all([
+      one('assets/tex/rama-skin.png'), one('assets/tex/rama-cloth.png'),
+      one('assets/tex/rak-skin.png'), one('assets/tex/rak-armor.png')
+    ]).then(([a, b, c, d]) => {
+      CHAR_TEX.ramaSkin = a; CHAR_TEX.ramaCloth = b; CHAR_TEX.rakSkin = c; CHAR_TEX.rakArmor = d;
+      return true;
+    });
+  }
+
+  // Triplanar projection: the skinned meshes have no usable UVs for a painted map, so the
+  // texture is projected from the bind pose along the three axes and blended by the normal.
+  // texB is a second material (Rama's dhoti) taken over below splitY.
+  function triplanarMat(mat, texA, texB, splitY, scale, gain) {
+    if (!mat || !texA || mat.userData.triplanar) return;
+    mat.userData.triplanar = true;
+    const prev = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, r) => {
+      if (prev) prev(sh, r);
+      sh.uniforms.uTexA = { value: texA };
+      sh.uniforms.uTexB = { value: texB || texA };
+      sh.uniforms.uScale = { value: scale };
+      sh.uniforms.uSplit = { value: splitY === null ? -999 : splitY };
+      sh.uniforms.uGain = { value: gain || 1.0 };
+      sh.vertexShader = 'varying vec3 vTP;\nvarying vec3 vTPN;\n' + sh.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vTP = position;')
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vTPN = normal;');
+      sh.fragmentShader = 'uniform sampler2D uTexA;\nuniform sampler2D uTexB;\nuniform float uScale;\nuniform float uSplit;\nuniform float uGain;\nvarying vec3 vTP;\nvarying vec3 vTPN;\n' + sh.fragmentShader.replace(
+        '#include <map_fragment>',
+        ['#include <map_fragment>',
+         'vec3 tpw = abs(vTPN); tpw = pow(tpw, vec3(4.0)); tpw /= max(tpw.x + tpw.y + tpw.z, 0.0001);',
+         'vec3 tpc = texture2D(uTexA, vTP.yz * uScale).rgb * tpw.x',
+         '         + texture2D(uTexA, vTP.xz * uScale).rgb * tpw.y',
+         '         + texture2D(uTexA, vTP.xy * uScale).rgb * tpw.z;',
+         'if (uSplit > -900.0) {',
+         '  float s2 = uScale * 2.4;',
+         '  vec3 tpb = texture2D(uTexB, vTP.yz * s2).rgb * tpw.x',
+         '           + texture2D(uTexB, vTP.xz * s2).rgb * tpw.y',
+         '           + texture2D(uTexB, vTP.xy * s2).rgb * tpw.z;',
+         '  tpc = mix(tpc, tpb, smoothstep(uSplit + 0.10, uSplit - 0.10, vTP.y));',
+         '}',
+         'diffuseColor.rgb *= tpc * uGain;'].join('\n')
+      );
+    };
+    mat.needsUpdate = true;
+  }
+
   function ramaSkinTone() {
     if (!ramaModel || !ramaModel.userData.skinMeshes) return;
     const ramp = characterRamp();
@@ -819,6 +878,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         m.userData.ramaTone = true;
       }
       m.gradientMap = ramp;
+      if (CHAR_TEX.ramaSkin) {
+        // the sheet's own skin and dhoti weave, projected from the bind pose
+        if (!m.userData.ramaTex) {
+          m.color.setRGB(0.92, 0.86, 0.84);
+          triplanarMat(m, CHAR_TEX.ramaSkin, CHAR_TEX.ramaCloth, 0.96, 3.2, 1.05);
+          m.userData.ramaTex = true;
+        }
+      }
       m.needsUpdate = true;
       if (!m.userData.ramaRim) { addCelRim(m, 0.07, 0xffd9a0, 0.16, 0xffcf9a); m.userData.ramaRim = true; }
     }
@@ -3981,6 +4048,25 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     });
   }
 
+  function paintRakshasaTextures() {
+    if (!CHAR_TEX.rakSkin) return;
+    const seen = new Set();
+    const paint = (m, tex, gain, split) => {
+      if (!m || seen.has(m.uuid)) return;
+      seen.add(m.uuid);
+      m.color.setRGB(1, 1, 1);
+      triplanarMat(m, tex, null, null, 4.5, gain);
+    };
+    for (const e of enemyPool) {
+      paint(e.sharedMats.skin, CHAR_TEX.rakSkin, 1.75, null);
+      paint(e.fadeMats.skin, CHAR_TEX.rakSkin, 1.75, null);
+      paint(e.sharedMats.armor, CHAR_TEX.rakArmor, 1.45, null);
+      paint(e.fadeMats.armor, CHAR_TEX.rakArmor, 1.45, null);
+      paint(e.sharedMats.horn, CHAR_TEX.rakArmor, 1.6, null);
+      paint(e.fadeMats.horn, CHAR_TEX.rakArmor, 1.6, null);
+    }
+  }
+
   function loadRamaModel() {
     return new Promise((resolve) => {
       const loader = new GLTFLoader();
@@ -3996,6 +4082,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         ramaModel = m;
         ramaBones = {};
         m.traverse((o) => { if (o.isBone) { ramaBones[o.name] = o; o.userData.rest = o.quaternion.clone(); } });
+        paintRakshasaTextures();
         if (mode === 'hero' || mode === 'playing') useRamaModel();
         loadHair();
         resolve(m);
@@ -4021,6 +4108,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         return res;
       });
 
+      // the character sheets are cut into textures before the models come in
+      await loadCharTextures();
       loadRamaModel();
       const [forestRes, battleRes] = await Promise.all([pForest, pBattle]);
 
