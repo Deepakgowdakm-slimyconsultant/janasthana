@@ -1200,6 +1200,17 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     }
   };
   window.__j3d = api;
+  api.debugRak = () => {
+    const e = enemyPool && enemyPool[0];
+    if (!e) return 'no pool';
+    const out = [];
+    e.root.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const m = o.material;
+      out.push([o.name || o.geometry.type, m.type, m.color ? m.color.getHexString() : '-', !!(m.userData && m.userData.tp), !!m.map]);
+    });
+    return JSON.stringify({ tex: !!CHAR_TEX.rakSkin, armorTex: !!CHAR_TEX.rakArmor, mats: out.slice(0, 8) });
+  };
   // audio needs one gesture from the browser before it may start
   const audioGesture = () => { audioStart(); window.removeEventListener('pointerdown', audioGesture); window.removeEventListener('keydown', audioGesture); };
   window.addEventListener('pointerdown', audioGesture);
