@@ -401,6 +401,15 @@
     color: #d8a294;
     word-break: break-word;
   }
+  #controlsHint {
+    position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%);
+    padding: 9px 18px; border-radius: 9px; max-width: 92vw;
+    background: rgba(9, 13, 13, 0.60); color: #f0e3cd;
+    font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.03em;
+    border: 1px solid rgba(240, 227, 205, 0.20); pointer-events: none;
+    z-index: 40; text-align: center; transition: opacity 1.4s ease;
+  }
+  #controlsHint.faded { opacity: 0; }
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.168.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.168.0/examples/jsm/"}}</script>
 </head>
@@ -429,6 +438,8 @@
 </div>
 
 <div id="stickBase"><div id="stickKnob"></div></div>
+
+<div id="controlsHint">WASD or arrows to move &nbsp;&middot;&nbsp; mouse to look &nbsp;&middot;&nbsp; hold click (or Space) to draw, release to loose &nbsp;&middot;&nbsp; Esc frees the cursor</div>
 
 <div id="loadingScreen" class="overlay">
   <h1 class="load-title">JANASTHANA</h1>
@@ -1024,6 +1035,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     modelReady: () => !!(ramaModel && ramaModel.visible),
     captureMode,
     applyCelLook,
+    // inspection only: is the flying arrow's own nose pointing where it travels?
+    arrowProbe() {
+      const a = arrowPool.find((x) => x.active);
+      if (!a) return null;
+      const v = a.mesh.getWorldDirection(new THREE.Vector3());
+      const vl = Math.hypot(a.vx, a.vz) || 1;
+      return { fwdX: Number(v.x.toFixed(2)), fwdZ: Number(v.z.toFixed(2)), dirX: Number((a.vx / vl).toFixed(2)), dirZ: Number((a.vz / vl).toFixed(2)), headLeads: (v.x * a.vx + v.z * a.vz) > 0 };
+    },
     state() {
       return {
         mode,
@@ -1037,7 +1056,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         astraReady: astraCooldown <= 0,
         audio: AUD.started,
         voice: !!AUD.voiceBuf,
-        releases: AUD.releaseCount || 0
+        releases: AUD.releaseCount || 0,
+        camYaw: Number(camYaw.toFixed(3)),
+        arrow: (() => {
+          const a = arrowPool.find((x) => x.active);
+          return a ? { x: Number(a.x.toFixed(2)), z: Number(a.z.toFixed(2)), vx: Number(a.vx.toFixed(2)), vz: Number(a.vz.toFixed(2)) } : null;
+        })(),
+        aiming: aimHeld,
+        locked: pointerLocked
       };
     }
   };
@@ -2728,6 +2754,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   }
 
   function beginPlay() {
+    document.body.classList.remove('hero-mode');
     resetMatchState();
     audioStart();
     useRamaModel();
@@ -2759,6 +2786,65 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   let stickVecX = 0;
   let stickVecY = 0;
   const STICK_MAX_DIST = 44;
+
+  // ---- third-person control state ----
+  let camYaw = 0;            // where the camera looks, in radians; Rama aims along it
+  let camPitch = 0.06;
+  let aimHeld = false;
+  let pointerLocked = false;
+  let dragLook = false;
+  let hintTimer = 6.5;
+  const controlsHintEl = document.getElementById('controlsHint');
+
+  function aimDirX() { return -Math.sin(camYaw); }
+  function aimDirZ() { return -Math.cos(camYaw); }
+
+  // Hold to draw, release to loose, into the aim cone rather than at whatever is nearest.
+  function loosedArrow() {
+    const ax = aimDirX(), az = aimDirZ();
+    let best = null, bestScore = Infinity;
+    for (const e of enemyPool) {
+      if (!e || !e.active || e.dying) continue;
+      const dx = e.x - ramaPos.x, dz = e.z - ramaPos.z;
+      const d = Math.hypot(dx, dz);
+      if (d > FIRE_RANGE || d < 0.001) continue;
+      const dot = (dx / d) * ax + (dz / d) * az;
+      if (dot < 0.93) continue;                 // outside the aim cone
+      const score = d * (2 - dot);
+      if (score < bestScore) { bestScore = score; best = e; }
+    }
+    ramaDrawAnim = 0.16;
+    audioRelease();
+    if (best) fireArrowAt(best);
+  }
+
+  // the renderer is created later in the module, so the canvas is resolved on first use
+  let canvasEl = null;
+  const getCanvas = () => (canvasEl || (canvasEl = document.querySelector('canvas')));
+  document.addEventListener('click', (e) => {
+    const cv = getCanvas();
+    if (!cv || mode !== 'playing' || pointerLocked || e.target !== cv) return;
+    try { cv.requestPointerLock(); } catch (err) { /* look falls back to drag */ }
+  });
+  document.addEventListener('pointerlockchange', () => {
+    pointerLocked = document.pointerLockElement === getCanvas();
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (mode !== 'playing') return;
+    if (!pointerLocked && !dragLook) return;
+    camYaw -= e.movementX * 0.0024;
+    camPitch = Math.max(-0.30, Math.min(0.42, camPitch + e.movementY * 0.0015));
+  });
+  window.addEventListener('mousedown', (e) => {
+    if (mode !== 'playing' || e.button !== 0) return;
+    if (!pointerLocked) { dragLook = true; return; }   // first click grabs the cursor
+    aimHeld = true;
+  });
+  window.addEventListener('mouseup', (e) => {
+    if (e.button !== 0) return;
+    dragLook = false;
+    if (mode === 'playing' && aimHeld) { aimHeld = false; loosedArrow(); }
+  });
 
   function clearStick() {
     stickPointerId = null;
@@ -2831,11 +2917,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   window.addEventListener('keydown', (e) => {
     const code = e.code;
     keys[code] = true;
-    if (code === 'Space' || code === 'KeyJ') {
-      if (mode === 'playing') {
-        e.preventDefault();
-        activateAgni();
-      }
+    if (code === 'Space') {
+      if (mode === 'playing') { e.preventDefault(); aimHeld = true; }
+    } else if (code === 'KeyJ') {
+      if (mode === 'playing') { e.preventDefault(); activateAgni(); }
     } else if (code === 'KeyP') {
       if (mode === 'playing') {
         mode = 'paused';
@@ -2850,6 +2935,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
   window.addEventListener('keyup', (e) => {
     keys[e.code] = false;
+    if (e.code === 'Space' && aimHeld) { aimHeld = false; if (mode === 'playing') loosedArrow(); }
   });
 
   // Prevent browser gestures / scrolling
@@ -2923,7 +3009,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     if (!firstFrameLogged) {
       firstFrameLogged = true;
       api.ready = true;
-      if (location.hash.indexOf('hero') >= 0) setTimeout(hero, 60);
+      if (location.hash.indexOf('hero') >= 0) setTimeout(() => { hero(); beginPlay(); }, 60);
       console.log('janasthana3d ready');
     }
   }
@@ -2937,19 +3023,27 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       }
     }
 
+    if (aimHeld && ramaDrawAnim < 0.30) ramaDrawAnim = 0.30;
+    if (hintTimer > 0) {
+      hintTimer -= dt;
+      if (hintTimer <= 0 && controlsHintEl) controlsHintEl.classList.add('faded');
+    }
+
     // Damage vignette fade
     if (damageFlashTimer > 0) {
       damageFlashTimer -= dt;
       damageVignette.style.opacity = String(Math.max(0, damageFlashTimer / 0.28));
     }
 
-    // Movement input (stick + keyboard)
-    let moveX = stickVecX;
-    let moveZ = stickVecY;
-    if (keys.KeyW || keys.ArrowUp) moveZ -= 1;
-    if (keys.KeyS || keys.ArrowDown) moveZ += 1;
-    if (keys.KeyA || keys.ArrowLeft) moveX -= 1;
-    if (keys.KeyD || keys.ArrowRight) moveX += 1;
+    // Movement input, relative to where the camera is looking
+    let fwd = -stickVecY, side = stickVecX;
+    if (keys.KeyW || keys.ArrowUp) fwd += 1;
+    if (keys.KeyS || keys.ArrowDown) fwd -= 1;
+    if (keys.KeyD || keys.ArrowRight) side += 1;
+    if (keys.KeyA || keys.ArrowLeft) side -= 1;
+    const ax = aimDirX(), az = aimDirZ();
+    let moveX = ax * fwd - az * side;
+    let moveZ = az * fwd + ax * side;
 
     const inputLen = Math.hypot(moveX, moveZ);
     const isMoving = inputLen > 0.08;
@@ -3003,49 +3097,46 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     }
 
     ramaGroup.position.set(ramaPos.x, 0, ramaPos.z);
+    {
+      // he faces where the bow points, and turns to it rather than snapping
+      const face = Math.atan2(aimDirX(), aimDirZ());
+      let dy = face - ramaGroup.rotation.y;
+      while (dy > Math.PI) dy -= Math.PI * 2;
+      while (dy < -Math.PI) dy += Math.PI * 2;
+      ramaGroup.rotation.y += dy * Math.min(1, 11 * dt);
+    }
     if (AUD.started && AUD.creakGain) {
       const drawOn = ramaDrawAnim > 0 ? Math.min(1, 1 - ramaDrawAnim / 0.22) : 0.08;
       AUD.creakGain.gain.setTargetAtTime(0.0001 + 0.030 * drawOn * drawOn, AUD.ctx.currentTime, 0.05);
     }
     if (ramaModel && ramaModel.visible) {
       ramaModel.position.set(ramaPos.x, 0, ramaPos.z);
+      ramaModel.rotation.y = ramaGroup.rotation.y;
       const pd = ramaDrawAnim > 0 ? Math.min(1, Math.max(0.05, 1 - ramaDrawAnim / 0.35)) : 0.05;
       heroClock = pd * 1.35;
       poseArcher(pd);
     }
 
-    // Camera damped follow (fixed north-up orientation)
-    const followT = 1 - Math.exp(-8 * dt);
-    camDesired.set(ramaPos.x + 1.15, 2.25, ramaPos.z + 4.15);
+    // Third-person camera: behind Rama along the aim yaw, over the shoulder, above ground
+    const followT = 1 - Math.exp(-10 * dt);
+    const camDist = 3.45;
+    camDesired.set(
+      ramaPos.x + Math.sin(camYaw) * camDist,
+      1.80 + camPitch * 1.9,
+      ramaPos.z + Math.cos(camYaw) * camDist
+    );
+    if (camDesired.y < 0.62) camDesired.y = 0.62;
     camera.position.lerp(camDesired, followT);
     ramaTorch.position.set(ramaPos.x - 2.2, 4.4, ramaPos.z + 2.8);
-    tmpVecA.set(ramaPos.x - 0.15, 1.12, ramaPos.z - 2.1);
+    tmpVecA.set(
+      ramaPos.x + aimDirX() * 0.55,
+      1.26 + camPitch * 0.8,
+      ramaPos.z + aimDirZ() * 0.55
+    );
     camTarget.lerp(tmpVecA, followT);
     camera.lookAt(camTarget);
 
-    // Auto-fire arrows every 0.42 s at nearest enemy within 26 m
-    fireCooldown -= dt;
-    if (fireCooldown <= 0) {
-      let nearest = null;
-      let bestDistSq = FIRE_RANGE * FIRE_RANGE;
-      for (let i = 0; i < enemyPool.length; i++) {
-        const e = enemyPool[i];
-        if (!e.active || e.dying) continue;
-        const dx = e.x - ramaPos.x;
-        const dz = e.z - ramaPos.z;
-        const dSq = dx * dx + dz * dz;
-        if (dSq <= bestDistSq) {
-          bestDistSq = dSq;
-          nearest = e;
-        }
-      }
-      if (nearest) {
-        fireArrowAt(nearest);
-        fireCooldown = FIRE_INTERVAL;
-      } else {
-        fireCooldown = 0.05;
-      }
-    }
+    // Arrows are the player's now: hold to draw, release to loose (see loosedArrow).
 
     // Update AGNI cooldown & expanding ring
     if (astraCooldown > 0) {
