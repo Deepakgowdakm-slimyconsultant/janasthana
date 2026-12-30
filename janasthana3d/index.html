@@ -518,7 +518,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   const BATTLEFIELD_URL = '../art/environments/janasthana-battlefield.jpg';
 
   const ARENA_RADIUS = 60;
-  const PLAY_RADIUS = 7.0;         // the open ground inside the brush line
+  const PLAY_RADIUS = 9.5;         // the open ground inside the brush line
   const RAK_WINDUP = 0.55;         // the tell before a strike lands
   const RAMA_SPEED = 5.2;
   // model-space direction the drawn bow points (poseArcher's bow hand position)
@@ -1318,6 +1318,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   const windUniforms = [];
   const gustUniforms = [];
   const WIND = { gust: 0.35, t: 0 };
+  const SILHOUETTE = new THREE.Color(0x0b0c0a);
 
   let leafSystem = null;
   let agniRingMesh, agniRingMat, agniGlowMesh, agniGlowMat;
@@ -1875,7 +1876,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     let ci = 0;
     for (let i = 0; i < NTREE; i++) {
       const band = i / NTREE;
-      const radius = 15.8 + band * 46 + rng() * 5;
+      const radius = 18.6 + band * 44 + rng() * 5;
       const ang = rng() * Math.PI * 2;
       const h = 9 + rng() * 8;
       const x = Math.cos(ang) * radius, z = Math.sin(ang) * radius;
@@ -1911,7 +1912,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       const hm = new THREE.Matrix4(), hq = new THREE.Quaternion(), hv = new THREE.Vector3(), hs = new THREE.Vector3();
       for (let i = 0; i < N_HEDGE; i++) {
         const a = (i / N_HEDGE) * Math.PI * 2 + rng() * 0.08;
-        const r = 12.2 + rng() * 2.8;
+        const r = 15.4 + rng() * 2.8;
         const h = 1.5 + rng() * 2.4;
         hq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28);
         hm.compose(
@@ -1928,7 +1929,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       const hedgeTrunks = new THREE.InstancedMesh(ringTrunkGeo, trunkMat, NT);
       for (let i = 0; i < NT; i++) {
         const a = (i / NT) * Math.PI * 2 + rng() * 0.14;
-        const r = 12.4 + rng() * 2.0;
+        const r = 15.6 + rng() * 2.0;
         hm.compose(
           hv.set(Math.cos(a) * r, 0, Math.sin(a) * r),
           hq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
@@ -1989,7 +1990,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       const nearIM = new THREE.InstancedMesh(blob, folMatNear, 420);
       const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), vv = new THREE.Vector3(), ss = new THREE.Vector3();
       for (let i = 0; i < 90; i++) {
-        const a = rng() * Math.PI * 2, r = 11 + rng() * 23;
+        const a = rng() * Math.PI * 2, r = 14.5 + rng() * 21;
         const sc = 3.2 + rng() * 3.4;
         mm.compose(vv.set(Math.cos(a) * r, 12 + rng() * 8, Math.sin(a) * r),
           qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
@@ -1997,7 +1998,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         canopyIM.setMatrixAt(i, mm);
       }
       for (let i = 0; i < 120; i++) {
-        const a = rng() * Math.PI * 2, r = 11 + rng() * 24;
+        const a = rng() * Math.PI * 2, r = 14.5 + rng() * 22;
         const sc = 1.2 + rng() * 1.9;
         mm.compose(vv.set(Math.cos(a) * r, 4.9 + rng() * 4.4, Math.sin(a) * r),
           qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
@@ -2013,7 +2014,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         detailIM.setMatrixAt(i, mm);
       }
       for (let i = 0; i < 150; i++) {
-        const a = rng() * Math.PI * 2, r = 9.5 + rng() * 11;
+        const a = rng() * Math.PI * 2, r = 13.6 + rng() * 11;
         const sc = 0.35 + rng() * 0.7;
         mm.compose(vv.set(Math.cos(a) * r, sc * 0.55, Math.sin(a) * r),
           qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
@@ -2794,7 +2795,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       // instead of queueing in front of the camera.
       spawnAngle += 2.399963;
       const ang = spawnAngle + (Math.random() - 0.5) * 0.7;
-      const dist = 5.2 + Math.random() * 1.6;
+      const dist = 7.4 + Math.random() * 1.4;
       e.x = ramaPos.x + Math.cos(ang) * dist;
       e.z = ramaPos.z + Math.sin(ang) * dist;
       const er = Math.hypot(e.x, e.z);
@@ -3424,7 +3425,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         camDesired.set(ramaPos.x + ux * allowed, Math.max(0.75, pivotY + uy * allowed), ramaPos.z + uz * allowed);
       }
       // the brush wall is opaque, so the camera stays inside the clearing too
-      const camRLimit = 10.6;
+      const camRLimit = 13.0;
       const camR = Math.hypot(camDesired.x, camDesired.z);
       if (camR > camRLimit) {
         const k = camRLimit / camR;
@@ -3547,23 +3548,35 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       const dist = Math.hypot(dx, dz) || 0.001;
       e.root.rotation.y = Math.atan2(-dx, -dz);
 
-      // A back filling the lens blocks everything: fade out anyone who crowds the camera.
+      // A back filling the lens blocks everything, but a ghost beside Rama looks like a
+      // fault. Anyone crowding the camera goes to a dark silhouette instead, with the eyes
+      // still lit, and comes back to full colour as they leave the near cone.
       const dCam = Math.hypot(e.x - camera.position.x, e.z - camera.position.z);
       if (dCam < 6.5) {
-        const k = Math.max(0, Math.min(1, (dCam - 2.2) / 4.3));
-        if (!e.nearFade) { e.nearFade = true; setEnemyMaterials(e, true); }
-        e.fadeMats.skin.opacity = k;
-        e.fadeMats.armor.opacity = k;
-        e.fadeMats.kilt.opacity = k;
-        e.fadeMats.eye.opacity = k;
-        e.fadeMats.fang.opacity = k;
-        e.fadeMats.horn.opacity = k;
-        e.fadeMats.shadow.opacity = 0.6 * k;
+        const k = Math.max(0, Math.min(1, (6.5 - dCam) / 4.0));
+        if (!e.nearFade) {
+          e.nearFade = true;
+          setEnemyMaterials(e, true);
+          e.baseCol = {
+            skin: e.fadeMats.skin.color.clone(), armor: e.fadeMats.armor.color.clone(),
+            kilt: e.fadeMats.kilt.color.clone(), fang: e.fadeMats.fang.color.clone(),
+            horn: e.fadeMats.horn.color.clone()
+          };
+        }
+        const b = e.baseCol;
+        e.fadeMats.skin.color.copy(b.skin).lerp(SILHOUETTE, k);
+        e.fadeMats.armor.color.copy(b.armor).lerp(SILHOUETTE, k);
+        e.fadeMats.kilt.color.copy(b.kilt).lerp(SILHOUETTE, k);
+        e.fadeMats.fang.color.copy(b.fang).lerp(SILHOUETTE, k);
+        e.fadeMats.horn.color.copy(b.horn).lerp(SILHOUETTE, k);
       } else if (e.nearFade) {
         e.nearFade = false;
-        e.fadeMats.skin.opacity = 1; e.fadeMats.armor.opacity = 1; e.fadeMats.kilt.opacity = 1;
-        e.fadeMats.eye.opacity = 1; e.fadeMats.fang.opacity = 1; e.fadeMats.horn.opacity = 1;
-        e.fadeMats.shadow.opacity = 0.6;
+        const b = e.baseCol;
+        if (b) {
+          e.fadeMats.skin.color.copy(b.skin); e.fadeMats.armor.color.copy(b.armor);
+          e.fadeMats.kilt.color.copy(b.kilt); e.fadeMats.fang.color.copy(b.fang);
+          e.fadeMats.horn.color.copy(b.horn);
+        }
         setEnemyMaterials(e, false);
       }
 
