@@ -3615,7 +3615,19 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
           } else {
             ramaModel.add(h);
           }
-          h.traverse((o) => { if (o.isMesh && o.material) { o.material = new THREE.MeshToonMaterial({ color: 0x241a13, gradientMap: api._ramp || makeRampTexture(), map: o.material.map || null }); } });
+          // the hair is alpha-cut cards; without the cut-out they render as solid black
+          // quads, which is what made two dark wings across his shoulders in play
+          h.traverse((o) => {
+            if (!o.isMesh || !o.material) return;
+            const hadMap = !!o.material.map;
+            o.material = new THREE.MeshToonMaterial({
+              color: 0x241a13,
+              gradientMap: api._ramp || makeRampTexture(),
+              map: o.material.map || null,
+              alphaTest: hadMap ? 0.45 : 0,
+              side: THREE.DoubleSide
+            });
+          });
           ramaModel.userData.hair = h;
         }
         resolve(h);
