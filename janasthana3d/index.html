@@ -882,7 +882,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         // the sheet's own skin and dhoti weave, projected from the bind pose
         if (!m.userData.ramaTex) {
           m.color.setRGB(0.92, 0.86, 0.84);
-          triplanarMat(m, CHAR_TEX.ramaSkin, CHAR_TEX.ramaCloth, 0.96, 3.2, 1.05);
+          triplanarMat(m, CHAR_TEX.ramaSkin, CHAR_TEX.ramaCloth, 0.98, 9.0, 1.05);
           m.userData.ramaTex = true;
         }
       }
@@ -4055,7 +4055,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       if (!m || seen.has(m.uuid)) return;
       seen.add(m.uuid);
       m.color.setRGB(1, 1, 1);
-      triplanarMat(m, tex, null, null, 4.5, gain);
+      triplanarMat(m, tex, null, null, 9.5, gain);
     };
     for (const e of enemyPool) {
       paint(e.sharedMats.skin, CHAR_TEX.rakSkin, 1.75, null);
