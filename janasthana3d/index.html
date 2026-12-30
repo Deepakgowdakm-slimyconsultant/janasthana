@@ -1941,6 +1941,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         const relief = Math.min(1, d / 18);
         return (Math.sin(x * 0.21) * 0.22 + Math.cos(z * 0.17) * 0.18 + Math.sin((x + z) * 0.09) * 0.35) * relief;
       };
+      const m4 = new THREE.Matrix4(), pv = new THREE.Vector3(), q4 = new THREE.Quaternion(), s3 = new THREE.Vector3();
       const cardGeo = new THREE.PlaneGeometry(1, 1);
       const litterMat = new THREE.MeshBasicMaterial({
         map: folTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide,
@@ -1956,10 +1957,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         const x = Math.cos(a) * r, z = Math.sin(a) * r;
         const sc = 0.09 + rng() * 0.17;
         eul.set(-Math.PI / 2 + (rng() - 0.5) * 0.3, rng() * 6.283, (rng() - 0.5) * 0.2, 'YXZ');
-        mm.compose(
-          vv.set(x, floorH(x, z) + 0.015 + rng() * 0.02, z),
-          qq.setFromEuler(eul),
-          ss.set(sc * 1.5, sc, sc * 1.25)
+        m4.compose(
+          pv.set(x, floorH(x, z) + 0.015 + rng() * 0.02, z),
+          q4.setFromEuler(eul),
+          s3.set(sc * 1.5, sc, sc * 1.25)
         );
         litterIM.setMatrixAt(i, mm);
       }
@@ -1975,10 +1976,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         const r = 1.6 + Math.sqrt(rng()) * 20;
         const x = Math.cos(a) * r, z = Math.sin(a) * r;
         const sc = 0.5 + rng() * 1.4;
-        mm.compose(
-          vv.set(x, floorH(x, z) + 0.03 * sc, z),
-          qq.setFromEuler(eul.set(rng() * 3, rng() * 6.28, rng() * 3, 'YXZ')),
-          ss.set(sc, sc * (0.5 + rng() * 0.4), sc)
+        m4.compose(
+          pv.set(x, floorH(x, z) + 0.03 * sc, z),
+          q4.setFromEuler(eul.set(rng() * 3, rng() * 6.28, rng() * 3, 'YXZ')),
+          s3.set(sc, sc * (0.5 + rng() * 0.4), sc)
         );
         pebIM.setMatrixAt(i, mm);
       }
