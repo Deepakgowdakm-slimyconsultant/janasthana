@@ -1902,7 +1902,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     {
       const hedgeGeo = new THREE.IcosahedronGeometry(1, 1);
       const N_HEDGE = 560;
-      const hedgeIM = new THREE.InstancedMesh(hedgeGeo, folMatNear, N_HEDGE);
+      // the hedge catches the key head-on and read as a lit green wall, so it sits darker
+      const hedgeMat = folMatNear.clone();
+      hedgeMat.color = new THREE.Color(0x5f6b52);
+      const hedgeIM = new THREE.InstancedMesh(hedgeGeo, hedgeMat, N_HEDGE);
       const hm = new THREE.Matrix4(), hq = new THREE.Quaternion(), hv = new THREE.Vector3(), hs = new THREE.Vector3();
       for (let i = 0; i < N_HEDGE; i++) {
         const a = (i / N_HEDGE) * Math.PI * 2 + rng() * 0.08;
