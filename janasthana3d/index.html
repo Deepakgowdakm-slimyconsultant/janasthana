@@ -1318,7 +1318,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   const windUniforms = [];
   const gustUniforms = [];
   const WIND = { gust: 0.35, t: 0 };
-  const SILHOUETTE = new THREE.Color(0x0b0c0a);
 
   let leafSystem = null;
   let agniRingMesh, agniRingMat, agniGlowMesh, agniGlowMat;
@@ -2809,8 +2808,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       e.attackCd = 0.35 + Math.random() * 0.3;
       e.swingAnim = 0;
       e.windUp = 0;
-      e.nearFade = false;
-      setEnemyMaterials(e, false);
       e.fadeMats.eye.color.setHex(0xe0661c);
       setEnemyMaterials(e, false);
       e.bodyPivot.rotation.set(0, 0, 0);
@@ -3548,36 +3545,15 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       const dist = Math.hypot(dx, dz) || 0.001;
       e.root.rotation.y = Math.atan2(-dx, -dz);
 
-      // A back filling the lens blocks everything, but a ghost beside Rama looks like a
-      // fault. Anyone crowding the camera goes to a dark silhouette instead, with the eyes
-      // still lit, and comes back to full colour as they leave the near cone.
+      // Nobody stands at the lens. An enemy that walks inside the camera's bubble is held
+      // out at its edge, so the view is never a back and never a ghost beside Rama.
       const dCam = Math.hypot(e.x - camera.position.x, e.z - camera.position.z);
-      if (dCam < 6.5) {
-        const k = Math.max(0, Math.min(1, (6.5 - dCam) / 4.0));
-        if (!e.nearFade) {
-          e.nearFade = true;
-          setEnemyMaterials(e, true);
-          e.baseCol = {
-            skin: e.fadeMats.skin.color.clone(), armor: e.fadeMats.armor.color.clone(),
-            kilt: e.fadeMats.kilt.color.clone(), fang: e.fadeMats.fang.color.clone(),
-            horn: e.fadeMats.horn.color.clone()
-          };
-        }
-        const b = e.baseCol;
-        e.fadeMats.skin.color.copy(b.skin).lerp(SILHOUETTE, k);
-        e.fadeMats.armor.color.copy(b.armor).lerp(SILHOUETTE, k);
-        e.fadeMats.kilt.color.copy(b.kilt).lerp(SILHOUETTE, k);
-        e.fadeMats.fang.color.copy(b.fang).lerp(SILHOUETTE, k);
-        e.fadeMats.horn.color.copy(b.horn).lerp(SILHOUETTE, k);
-      } else if (e.nearFade) {
-        e.nearFade = false;
-        const b = e.baseCol;
-        if (b) {
-          e.fadeMats.skin.color.copy(b.skin); e.fadeMats.armor.color.copy(b.armor);
-          e.fadeMats.kilt.color.copy(b.kilt); e.fadeMats.fang.color.copy(b.fang);
-          e.fadeMats.horn.color.copy(b.horn);
-        }
-        setEnemyMaterials(e, false);
+      const CAM_BUBBLE = 3.7;
+      if (dCam < CAM_BUBBLE && dCam > 0.001) {
+        const push = CAM_BUBBLE - dCam;
+        e.x += ((e.x - camera.position.x) / dCam) * push;
+        e.z += ((e.z - camera.position.z) / dCam) * push;
+        e.root.position.set(e.x, 0, e.z);
       }
 
       if (dist > 1.45) {
