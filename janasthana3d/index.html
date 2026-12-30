@@ -518,7 +518,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   const BATTLEFIELD_URL = '../art/environments/janasthana-battlefield.jpg';
 
   const ARENA_RADIUS = 60;
-  const PLAY_RADIUS = 10.5;        // the thicket that closes the clearing
+  const PLAY_RADIUS = 7.0;         // the open ground inside the brush line
   const RAK_WINDUP = 0.55;         // the tell before a strike lands
   const RAMA_SPEED = 5.2;
   // model-space direction the drawn bow points (poseArcher's bow hand position)
@@ -2013,7 +2013,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         detailIM.setMatrixAt(i, mm);
       }
       for (let i = 0; i < 150; i++) {
-        const a = rng() * Math.PI * 2, r = 6.5 + rng() * 14;
+        const a = rng() * Math.PI * 2, r = 9.5 + rng() * 11;
         const sc = 0.35 + rng() * 0.7;
         mm.compose(vv.set(Math.cos(a) * r, sc * 0.55, Math.sin(a) * r),
           qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
@@ -2794,11 +2794,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       // instead of queueing in front of the camera.
       spawnAngle += 2.399963;
       const ang = spawnAngle + (Math.random() - 0.5) * 0.7;
-      const dist = 7.4 + Math.random() * 2.2;
+      const dist = 5.2 + Math.random() * 1.6;
       e.x = ramaPos.x + Math.cos(ang) * dist;
       e.z = ramaPos.z + Math.sin(ang) * dist;
       const er = Math.hypot(e.x, e.z);
-      if (er > PLAY_RADIUS - 1.2) { e.x = (e.x / er) * (PLAY_RADIUS - 1.2); e.z = (e.z / er) * (PLAY_RADIUS - 1.2); }
+      if (er > PLAY_RADIUS - 1.0) { e.x = (e.x / er) * (PLAY_RADIUS - 1.0); e.z = (e.z / er) * (PLAY_RADIUS - 1.0); }
       e.active = true;
       e.dying = false;
       e.deathTimer = 0;
@@ -3431,7 +3431,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         camDesired.set(ramaPos.x + ux * allowed, Math.max(0.75, pivotY + uy * allowed), ramaPos.z + uz * allowed);
       }
       // the brush wall is opaque, so the camera stays inside the clearing too
-      const camRLimit = 11.9;
+      const camRLimit = 10.6;
       const camR = Math.hypot(camDesired.x, camDesired.z);
       if (camR > camRLimit) {
         const k = camRLimit / camR;
