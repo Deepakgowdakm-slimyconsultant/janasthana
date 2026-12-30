@@ -820,6 +820,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   function loadCharTextures() {
     const tl = new THREE.TextureLoader();
     const one = (url) => new Promise((res) => tl.load(url, (t) => {
+      // the PNGs are sRGB: without this the shader reads #322720 as linear and the
+      // multiply lifts a dark hide to pale cream
+      t.colorSpace = THREE.SRGBColorSpace;
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = 4;
       res(t);
