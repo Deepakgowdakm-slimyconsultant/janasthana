@@ -518,6 +518,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   const BATTLEFIELD_URL = '../art/environments/janasthana-battlefield.jpg';
 
   const ARENA_RADIUS = 60;
+  const PLAY_RADIUS = 15.5;        // the thicket that closes the clearing
+  const RAK_WINDUP = 0.55;         // the tell before a strike lands
   const RAMA_SPEED = 5.2;
   // model-space direction the drawn bow points (poseArcher's bow hand position)
   const RAMA_SHOT_LOCAL = Math.atan2(0.30, -0.56);
@@ -1868,7 +1870,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     let ci = 0;
     for (let i = 0; i < NTREE; i++) {
       const band = i / NTREE;
-      const radius = 14 + band * 46 + rng() * 5;
+      const radius = 15.8 + band * 46 + rng() * 5;
       const ang = rng() * Math.PI * 2;
       const h = 9 + rng() * 8;
       const x = Math.cos(ang) * radius, z = Math.sin(ang) * radius;
@@ -1891,6 +1893,44 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     crownIM.castShadow = false;
     debrisGroup.add(trunkIM);
     debrisGroup.add(crownIM);
+
+    // The thicket that closes the clearing. Without it the tree ring simply stopped and
+    // the player walked out onto bare ground; the edge should read as forest thickening.
+    {
+      const hedgeGeo = new THREE.IcosahedronGeometry(1, 1);
+      const N_HEDGE = 560;
+      const hedgeIM = new THREE.InstancedMesh(hedgeGeo, folMatNear, N_HEDGE);
+      const hm = new THREE.Matrix4(), hq = new THREE.Quaternion(), hv = new THREE.Vector3(), hs = new THREE.Vector3();
+      for (let i = 0; i < N_HEDGE; i++) {
+        const a = (i / N_HEDGE) * Math.PI * 2 + rng() * 0.08;
+        const r = 15.2 + rng() * 3.6;
+        const h = 1.5 + rng() * 2.4;
+        hq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28);
+        hm.compose(
+          hv.set(Math.cos(a) * r, h * 0.55 + rng() * 0.35, Math.sin(a) * r),
+          hq,
+          hs.set(1.6 + rng() * 1.7, h * 0.60, 1.6 + rng() * 1.7)
+        );
+        hedgeIM.setMatrixAt(i, hm);
+      }
+      hedgeIM.instanceMatrix.needsUpdate = true;
+      hedgeIM.frustumCulled = false;
+      debrisGroup.add(hedgeIM);
+      const NT = 48;
+      const hedgeTrunks = new THREE.InstancedMesh(ringTrunkGeo, trunkMat, NT);
+      for (let i = 0; i < NT; i++) {
+        const a = (i / NT) * Math.PI * 2 + rng() * 0.14;
+        const r = 15.5 + rng() * 2.4;
+        hm.compose(
+          hv.set(Math.cos(a) * r, 0, Math.sin(a) * r),
+          hq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
+          hs.set(0.9 + rng() * 0.5, 11 + rng() * 6, 0.9 + rng() * 0.5)
+        );
+        hedgeTrunks.setMatrixAt(i, hm);
+      }
+      hedgeTrunks.instanceMatrix.needsUpdate = true;
+      debrisGroup.add(hedgeTrunks);
+    }
 
     // Leaves that detach and drift: a soft particle field around the clearing
     {
@@ -2734,15 +2774,20 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     return 24;
   }
 
+  let spawnAngle = Math.random() * Math.PI * 2;
   function spawnOneEnemy() {
     for (let i = 0; i < enemyPool.length; i++) {
       const e = enemyPool[i];
       if (e.active) continue;
-      // Spawn into the arc the camera is looking at, so a portrait phone sees the wave coming.
-      const ang = -Math.PI / 2 + (Math.random() - 0.5) * (Math.PI * 0.62);
-      const dist = 11 + Math.random() * 7;
+      // All the way round him, on a golden-angle spiral so they close in from every side
+      // instead of queueing in front of the camera.
+      spawnAngle += 2.399963;
+      const ang = spawnAngle + (Math.random() - 0.5) * 0.7;
+      const dist = 9.5 + Math.random() * 4.2;
       e.x = ramaPos.x + Math.cos(ang) * dist;
       e.z = ramaPos.z + Math.sin(ang) * dist;
+      const er = Math.hypot(e.x, e.z);
+      if (er > PLAY_RADIUS - 1.2) { e.x = (e.x / er) * (PLAY_RADIUS - 1.2); e.z = (e.z / er) * (PLAY_RADIUS - 1.2); }
       e.active = true;
       e.dying = false;
       e.deathTimer = 0;
@@ -2751,6 +2796,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       e.walkPhase = Math.random() * Math.PI * 2;
       e.attackCd = 0.35 + Math.random() * 0.3;
       e.swingAnim = 0;
+      e.windUp = 0;
+      e.fadeMats.eye.color.setHex(0xe0661c);
       setEnemyMaterials(e, false);
       e.bodyPivot.rotation.set(0, 0, 0);
       e.bodyPivot.position.y = 0;
@@ -3186,7 +3233,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   }
 
   // Footfall: a dust puff at his feet and a scuff to go with it, so walking has weight.
-  let dustPool = null, lastStepIdx = 0;
+  let dustPool = null, lastStepIdx = 0, brushCd = 0;
   function spawnDust(x, z) {
     if (!dustPool) {
       const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -3264,11 +3311,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       ramaPos.x += vx * dt;
       ramaPos.z += vz * dt;
 
-      // Clamp inside 60m radius
+      // The thicket stops him: it gives a little under the first step, then holds.
       const rDist = Math.hypot(ramaPos.x, ramaPos.z);
-      if (rDist > ARENA_RADIUS) {
-        ramaPos.x = (ramaPos.x / rDist) * ARENA_RADIUS;
-        ramaPos.z = (ramaPos.z / rDist) * ARENA_RADIUS;
+      if (rDist > PLAY_RADIUS) {
+        const back = Math.min(0.9, rDist - PLAY_RADIUS);
+        ramaPos.x = (ramaPos.x / rDist) * (PLAY_RADIUS + back * 0.22);
+        ramaPos.z = (ramaPos.z / rDist) * (PLAY_RADIUS + back * 0.22);
+        if (brushCd <= 0) { brushCd = 0.45; spawnDust(ramaPos.x, ramaPos.z); }
       }
 
       // Smooth turn to heading (local -Z forward)
@@ -3308,6 +3357,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       ramaRightArm.rotation.x = -1.15;
     }
     updateDust(dt);
+    if (brushCd > 0) brushCd -= dt;
 
     ramaGroup.position.set(ramaPos.x, 0, ramaPos.z);
     {
@@ -3476,23 +3526,38 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         e.torsoGroup.position.y = 1.08;
       }
 
-      // Attack Rama when within 1.9m every 1.1s for 7 damage
+      // He winds up before he strikes: the mace arm goes up and the eyes flare for half a
+      // second, so a hit is something Rama could have walked out of.
       e.attackCd -= dt;
-      if (dist <= RAK_ATTACK_RANGE && e.attackCd <= 0) {
-        e.attackCd = RAK_ATTACK_INTERVAL;
-        e.swingAnim = 0.36;
-        hp = Math.max(0, hp - RAK_DAMAGE);
-        updateHpUi();
-        damageFlashTimer = 0.28;
-        if (hp <= 0) {
-          triggerGameOver();
-          return;
+      if (e.windUp > 0) {
+        e.windUp -= dt;
+        const w = 1 - Math.max(0, e.windUp) / RAK_WINDUP;
+        e.rightArmPivot.rotation.x = -0.15 - 2.05 * Math.min(1, w * 1.2);
+        e.root.position.y = Math.sin(Math.min(1, w) * Math.PI) * 0.05;
+        e.fadeMats.eye.color.setHex(w > 0.55 ? 0xffc24a : 0xe0661c);
+        if (e.windUp <= 0) {
+          e.swingAnim = 0.30;
+          e.fadeMats.eye.color.setHex(0xe0661c);
+          if (dist <= RAK_ATTACK_RANGE + 0.35) {
+            hp = Math.max(0, hp - RAK_DAMAGE);
+            updateHpUi();
+            damageFlashTimer = 0.28;
+            if (hp <= 0) {
+              triggerGameOver();
+              return;
+            }
+          }
         }
+      } else if (dist <= RAK_ATTACK_RANGE && e.attackCd <= 0) {
+        e.attackCd = RAK_ATTACK_INTERVAL;
+        e.windUp = RAK_WINDUP;
+      } else if (e.root.position.y !== 0 && e.swingAnim <= 0) {
+        e.root.position.y = 0;
       }
 
       if (e.swingAnim > 0) {
         e.swingAnim -= dt;
-        const sp = 1 - e.swingAnim / 0.36;
+        const sp = 1 - e.swingAnim / 0.30;
         e.rightArmPivot.rotation.x = sp < 0.4 ? -2.1 * (sp / 0.4) : -2.1 + 2.8 * ((sp - 0.4) / 0.6);
       }
     }
