@@ -2210,7 +2210,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       new THREE.Vector3(0, 0.40, -0.15),
       new THREE.Vector3(0, 0.62, 0)
     ]);
-    heroRig.add(new THREE.Mesh(new THREE.TubeGeometry(hBow, 40, 0.024, 7, false), woodMat));
+    // warm wood, thin limbs: seen from behind it used to read as two dark wings
+    const bowWood = new THREE.MeshStandardMaterial({ color: 0x9c6a34, roughness: 0.62, metalness: 0.05 });
+    heroRig.add(new THREE.Mesh(new THREE.TubeGeometry(hBow, 40, 0.015, 6, false), bowWood));
     for (const y of [-0.42, 0, 0.42]) {
       const band = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.010, 6, 12), goldMat);
       band.rotation.x = Math.PI / 2;
@@ -2244,7 +2246,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     arrowHead.position.z = -0.92;
     arrow.add(arrowHead);
     for (let f = 0; f < 3; f++) {
-      const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.075, 0.11), new THREE.MeshStandardMaterial({ color: 0xb9563a, roughness: 0.8, side: THREE.DoubleSide }));
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.048, 0.082), new THREE.MeshStandardMaterial({ color: 0xa2937a, roughness: 0.9, side: THREE.DoubleSide }));
       fl.position.set(0, 0, 0.24);
       fl.rotation.z = (f / 3) * Math.PI * 2;
       fl.translateY(0.045);
@@ -2770,6 +2772,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
   function beginPlay() {
     document.body.classList.remove('hero-mode');
+    // hero() narrows the lens to 36 for the tableau still; play needs the scene's 58
+    camera.fov = 58;
+    camera.updateProjectionMatrix();
     // hero() twists the torso to show the bow to the orbit camera; in play he aims straight
     // down the camera's forward, so that twist has to go or he shoots across his own body.
     ramaTorsoGroup.rotation.y = 0;
@@ -3140,19 +3145,21 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
     // Third-person camera: behind Rama along the aim yaw, over the shoulder, above ground
     const followT = 1 - Math.exp(-10 * dt);
-    const camDist = 3.45;
+    const camDist = 4.95;                       // whole body, about a third of frame height
+    const camSide = 0.58;                       // off his right shoulder, not dead centre
+    const rightX = -aimDirZ(), rightZ = aimDirX();
     camDesired.set(
-      ramaPos.x + Math.sin(camYaw) * camDist,
-      1.80 + camPitch * 1.9,
-      ramaPos.z + Math.cos(camYaw) * camDist
+      ramaPos.x + Math.sin(camYaw) * camDist + rightX * camSide,
+      2.02 + camPitch * 2.2,
+      ramaPos.z + Math.cos(camYaw) * camDist + rightZ * camSide
     );
     if (camDesired.y < 0.62) camDesired.y = 0.62;
     camera.position.lerp(camDesired, followT);
     ramaTorch.position.set(ramaPos.x - 2.2, 4.4, ramaPos.z + 2.8);
     tmpVecA.set(
-      ramaPos.x + aimDirX() * 0.55,
-      1.26 + camPitch * 0.8,
-      ramaPos.z + aimDirZ() * 0.55
+      ramaPos.x + aimDirX() * 0.75 + rightX * 0.34,
+      0.98 + camPitch * 0.9,
+      ramaPos.z + aimDirZ() * 0.75 + rightZ * 0.34
     );
     camTarget.lerp(tmpVecA, followT);
     camera.lookAt(camTarget);
