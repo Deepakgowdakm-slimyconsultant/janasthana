@@ -3419,13 +3419,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       const len = Math.hypot(dx, dy, dz) || 1;
       const ux = dx / len, uy = dy / len, uz = dz / len;
       let allowed = len;
-      for (let i = 0; i < enemyPool.length; i++) {
-        const e = enemyPool[i];
-        if (!e.active || e.dying) continue;
-        const tproj = Math.max(0, Math.min(len, (e.x - ramaPos.x) * ux + (e.z - ramaPos.z) * uz));
-        const cx = ramaPos.x + ux * tproj, cz = ramaPos.z + uz * tproj;
-        if (Math.hypot(e.x - cx, e.z - cz) < 0.85) allowed = Math.min(allowed, Math.max(1.25, tproj - 0.55));
-      }
       if (allowed < len - 0.01) {
         pulledIn = true;
         camDesired.set(ramaPos.x + ux * allowed, Math.max(0.75, pivotY + uy * allowed), ramaPos.z + uz * allowed);
@@ -3556,8 +3549,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
       // A back filling the lens blocks everything: fade out anyone who crowds the camera.
       const dCam = Math.hypot(e.x - camera.position.x, e.z - camera.position.z);
-      if (dCam < 4.4) {
-        const k = Math.max(0, Math.min(1, (dCam - 1.2) / 3.0));
+      if (dCam < 6.5) {
+        const k = Math.max(0, Math.min(1, (dCam - 2.2) / 4.3));
         if (!e.nearFade) { e.nearFade = true; setEnemyMaterials(e, true); }
         e.fadeMats.skin.opacity = k;
         e.fadeMats.armor.opacity = k;
