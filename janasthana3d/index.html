@@ -1035,6 +1035,19 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     modelReady: () => !!(ramaModel && ramaModel.visible),
     captureMode,
     applyCelLook,
+    // inspection only: which way the dressed archer and his bow actually point
+    ramaProbe() {
+      if (!ramaModel) return null;
+      const parts = [];
+      ramaModel.traverse((o) => {
+        if (!o.isMesh) return;
+        const nm = String(o.name || '');
+        if (!/arrow|bow|string|quiver/i.test(nm)) return;
+        const e = o.matrixWorld.elements;
+        parts.push({ n: nm, p: [+e[12].toFixed(2), +e[13].toFixed(2), +e[14].toFixed(2)], z: [+e[8].toFixed(2), +e[10].toFixed(2)] });
+      });
+      return { yaw: Number(ramaModel.rotation.y.toFixed(2)), aim: [Number(aimDirX().toFixed(2)), Number(aimDirZ().toFixed(2))], parts: parts.slice(0, 8) };
+    },
     // inspection only: is the flying arrow's own nose pointing where it travels?
     arrowProbe() {
       const a = arrowPool.find((x) => x.active);
