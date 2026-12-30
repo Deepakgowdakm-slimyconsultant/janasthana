@@ -2755,6 +2755,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
   function beginPlay() {
     document.body.classList.remove('hero-mode');
+    // hero() twists the torso to show the bow to the orbit camera; in play he aims straight
+    // down the camera's forward, so that twist has to go or he shoots across his own body.
+    ramaTorsoGroup.rotation.y = 0;
+    ramaTorsoGroup.rotation.z = 0;
     resetMatchState();
     audioStart();
     useRamaModel();
