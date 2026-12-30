@@ -519,6 +519,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
   const ARENA_RADIUS = 60;
   const RAMA_SPEED = 5.2;
+  // model-space direction the drawn bow points (poseArcher's bow hand position)
+  const RAMA_SHOT_LOCAL = Math.atan2(0.30, -0.56);
   const FIRE_INTERVAL = 0.42;
   const FIRE_RANGE = 26;
   const ARROW_SPEED = 45;
@@ -3116,9 +3118,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     ramaGroup.position.set(ramaPos.x, 0, ramaPos.z);
     {
       // he faces where the bow points, and turns to it rather than snapping
-      // poseArcher builds a side-on archer: his bow arm runs along local +X, so his body
-      // yaw has to sit a quarter turn off the aim for the bow to point where he shoots.
-      const face = Math.atan2(aimDirX(), aimDirZ()) - Math.PI / 2;
+      // poseArcher puts the bow hand at model-space (-0.56, 0.30), so the shot axis is not
+      // the body's forward: turn him by the difference between that axis and the aim.
+      const face = RAMA_SHOT_LOCAL - Math.atan2(aimDirZ(), aimDirX());
       let dy = face - ramaGroup.rotation.y;
       while (dy > Math.PI) dy -= Math.PI * 2;
       while (dy < -Math.PI) dy += Math.PI * 2;
