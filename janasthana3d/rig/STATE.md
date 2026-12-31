@@ -51,3 +51,11 @@ no white padding in the atlas. Key/fill/rim at 65% barely changes it. Thin arms 
 ## Builds
 - rak-rigged.glb = rak-rigged7.glb (plates, kilt 0.25, spear rigid)
 - rama-rigged.glb = rama-rigged6.glb (same passes)
+
+## Rest-pose kilt repair (31 Dec 11:05) - kiltfix.mjs
+Moves every kilt vertex (dominant bone Hips/Spine/Spine1) that sits inside a thigh capsule out to just
+clear the thigh surface, in the rest pose, baked into the GLB. Iterates both capsules up to 6 times so a
+vertex pushed out of one thigh does not land inside the other. Welded positions move together so the mesh
+cannot tear. Radius = p90 of the UpLeg skin's distance to its own bone, x1.02 (0.079 on both characters).
+rama: 2250 welded positions moved, 0 kilt vertices left inside the thigh. rak: 86 moved.
+The side frame still shows the shin crossing the kilt hem on a deep stride - accepted by main.
