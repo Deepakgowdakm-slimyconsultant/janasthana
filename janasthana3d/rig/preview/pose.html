@@ -1,0 +1,128 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#b9b9b9}canvas{display:block}</style></head>
+<body><script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+window.THREE=THREE;
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const q=new URLSearchParams(location.search);
+const model=q.get('m'), view=q.get('view')||'play-front', pose=q.get('pose')||'bend';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(600,900); renderer.outputColorSpace=THREE.SRGBColorSpace; document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xb9b9b9);
+const cam=new THREE.PerspectiveCamera(30,600/900,0.005,100);
+scene.add(new THREE.AmbientLight(0xffffff,1.25));
+const key=new THREE.DirectionalLight(0xfff4e6,2.1); key.position.set(1.6,2.4,2.2); scene.add(key);
+const fill=new THREE.DirectionalLight(0xcfe0ff,0.85); fill.position.set(-2,1.4,1.2); scene.add(fill);
+const rim=new THREE.DirectionalLight(0xffffff,0.6); rim.position.set(0,1.6,-2.5); scene.add(rim);
+new GLTFLoader().load(model+'?v='+Date.now(),(g)=>{
+  const m=g.scene; scene.add(m); window.__mesh=m;
+  const B=(n)=>{const b=m.getObjectByName(n); return b||null;};
+  if(pose==='bend'){
+    const set=(n,ax,v)=>{const b=B(n); if(b) b.rotation[ax]=v;};
+    set('LeftUpLeg','x',-0.75); set('LeftLeg','x',1.25); set('LeftFoot','x',-0.35);
+    set('LeftArm','x',-0.55); set('LeftForeArm','x',-1.55);
+    set('RightForeArm','x',-0.75); set('RightArm','z',-0.12);
+    set('Spine1','x',0.08); set('Neck','x',-0.12);
+  } else if(pose==='legonly'){
+    const set=(n,ax,v)=>{const b=B(n); if(b) b.rotation[ax]=v;};
+    set('LeftUpLeg','x',1.4);
+  } else if(pose==='spear'){
+    const set=(n,ax,v)=>{const b=B(n); if(b) b.rotation[ax]=v;};
+    set('RightForeArm','x',-1.5); set('RightArm','x',-0.45);
+  } else if(pose==='kneebend'){
+    const set=(n,ax,v)=>{const b=B(n); if(b) b.rotation[ax]=v;};
+    set('LeftUpLeg','x',0.85); set('LeftLeg','x',-1.45); set('LeftFoot','x',0.45);
+  } else if(pose==='kneeonly'){
+    const set=(n,ax,v)=>{const b=B(n); if(b) b.rotation[ax]=v;};
+    set('LeftUpLeg','x',-0.75); set('LeftLeg','x',1.25); set('LeftFoot','x',-0.35);
+  } else if(pose==='elbowonly'){
+    const set=(n,ax,v)=>{const b=B(n); if(b) b.rotation[ax]=v;};
+    set('LeftForeArm','x',-1.55);
+  }
+  // thigh push: kilt vertices inside the thigh capsule get pushed out along its normal
+  const thighPush=()=>{
+    let sm=null; m.traverse(o=>{if(o.isSkinnedMesh)sm=o;}); if(!sm) return;
+    sm.updateMatrixWorld(true); sm.skeleton.update();
+    const bi=(n)=>sm.skeleton.bones.findIndex(b=>b.name===n);
+    const hipI=bi('Hips'); if(hipI<0) return;
+    const M=new THREE.Matrix4().multiplyMatrices(sm.skeleton.bones[hipI].matrixWorld, sm.skeleton.boneInverses[hipI]);
+    const Minv=M.clone().invert();
+    const caps=[['LeftUpLeg','LeftLeg'],['RightUpLeg','RightLeg']].map(([a,b])=>{
+      const A=sm.skeleton.bones[bi(a)], B=sm.skeleton.bones[bi(b)];
+      const p1=new THREE.Vector3().setFromMatrixPosition(A.matrixWorld);
+      const p2=new THREE.Vector3().setFromMatrixPosition(B.matrixWorld);
+      return {p1,p2};
+    });
+    const pos=sm.geometry.attributes.position, J=sm.geometry.attributes.skinIndex, Wt=sm.geometry.attributes.skinWeight;
+    const v=new THREE.Vector3(), seg=new THREE.Vector3(), tmp=new THREE.Vector3();
+    // measure the thigh's own radius from the skin bound to it, then use that as the push radius
+    const legI=[bi('LeftUpLeg'),bi('RightUpLeg')];
+    const radii=[];
+    for(let i=0;i<pos.count;i++){
+      let dom=0,dw=-1; for(let k=0;k<4;k++){const w=Wt.getComponent(i,k); if(w>dw){dw=w;dom=J.getComponent(i,k);}}
+      const li=legI.indexOf(dom); if(li<0||dw<0.6) continue;
+      v.set(pos.getX(i),pos.getY(i),pos.getZ(i)); sm.applyBoneTransform(i,v);
+      const c=caps[li]; seg.subVectors(c.p2,c.p1); const L=seg.length(); if(L<1e-6) continue;
+      const t=Math.max(0,Math.min(1,tmp.subVectors(v,c.p1).dot(seg)/(L*L)));
+      const q=c.p1.clone().addScaledVector(seg,t);
+      radii.push(v.distanceTo(q));
+    }
+    radii.sort((a,b)=>a-b);
+    const thighR=radii.length? radii[Math.floor(radii.length*0.9)] : 0.08;
+    const R=thighR*1.05; let moved=0;
+    // rest capsules from the bind matrices: only push cloth the leg has swung INTO, never cloth that already hung there
+    const restCaps=caps.map((c,i)=>{const m=sm.skeleton.boneInverses[bi(['LeftUpLeg','RightUpLeg'][i])];
+      const a=new THREE.Vector3(-m.elements[12],-m.elements[13],-m.elements[14]);
+      const m2=sm.skeleton.boneInverses[bi(['LeftLeg','RightLeg'][i])];
+      const b2=new THREE.Vector3(-m2.elements[12],-m2.elements[13],-m2.elements[14]);
+      return {p1:a,p2:b2};});
+    const distTo=(p,c)=>{const sg=new THREE.Vector3().subVectors(c.p2,c.p1); const L=sg.length(); if(L<1e-6) return 9;
+      const t=Math.max(0,Math.min(1,new THREE.Vector3().subVectors(p,c.p1).dot(sg)/(L*L)));
+      return p.distanceTo(c.p1.clone().addScaledVector(sg,t));};
+    for(let i=0;i<pos.count;i++){
+      let hipw=0; for(let k=0;k<4;k++) if(J.getComponent(i,k)===hipI) hipw+=Wt.getComponent(i,k);
+      if(hipw<0.2) continue;
+      const restP=new THREE.Vector3(pos.getX(i),pos.getY(i),pos.getZ(i));
+      const restD=Math.min(distTo(restP,restCaps[0]),distTo(restP,restCaps[1]));
+      v.copy(restP).applyMatrix4(M);
+      let hit=false;
+      for(const c of caps){
+        seg.subVectors(c.p2,c.p1); const L=seg.length(); if(L<1e-6) continue;
+        const t=Math.max(0,Math.min(1,tmp.subVectors(v,c.p1).dot(seg)/(L*L)));
+        const q=c.p1.clone().addScaledVector(seg,t);
+        const d=tmp.subVectors(v,q); const dl=d.length();
+        if(dl<R && dl>1e-5){ v.copy(q).addScaledVector(d,0.65*(R-dl)/dl); hit=true; }
+      }
+      if(hit){ v.applyMatrix4(Minv); pos.setXYZ(i,v.x,v.y,v.z); moved++; }
+    }
+    if(moved){ pos.needsUpdate=true; sm.geometry.computeVertexNormals(); }
+    window.__pushMoved=moved; window.__pushR=+R.toFixed(4); window.__thighR=+thighR.toFixed(4);
+  };
+  m.updateMatrixWorld(true);
+  thighPush();
+  const box=new THREE.Box3().setFromObject(m); const c=box.getCenter(new THREE.Vector3()); const h=box.max.y-box.min.y;
+  const wp=(n)=>{const b=B(n); if(!b) return c.clone(); const v=new THREE.Vector3(); b.getWorldPosition(v); return v;};
+  const d=3.15*h;
+  if(view==='play-front'){cam.position.set(c.x,c.y,c.z+d);cam.lookAt(c);}
+  else if(view==='play-q'){cam.position.set(c.x+d*0.62,c.y+h*0.05,c.z+d*0.78);cam.lookAt(c);}
+  else if(view==='play-side'){cam.position.set(c.x+d,c.y,c.z);cam.lookAt(c);}
+  else if(view==='elbow'){const t=wp('LeftForeArm'); cam.position.set(t.x+0.62*h,t.y+0.20*h,t.z+0.85*h); cam.lookAt(t);}
+  else if(view==='knee'){const t=wp('LeftLeg'); cam.position.set(t.x+0.62*h,t.y+0.06*h,t.z+0.95*h); cam.lookAt(t);}
+  else if(view==='hip'){const t=wp('LeftUpLeg'); cam.position.set(t.x+0.62*h,t.y+0.10*h,t.z+0.90*h); cam.lookAt(t);}
+  else {cam.position.set(c.x,c.y,c.z+d);cam.lookAt(c);}
+  renderer.render(scene,cam);
+  window.__bones=m.getObjectByName('Hips')?m:null;
+  window.__probe=(()=>{const o={};for(const n of ['LeftUpLeg','LeftLeg','LeftArm','LeftForeArm','Hips']){const b=m.getObjectByName(n);o[n]=b?{rot:[b.rotation.x,b.rotation.y,b.rotation.z],pos:[b.position.x,b.position.y,b.position.z]}:null;}return o;})();
+  let sm=null; m.traverse(o=>{ if(o.isSkinnedMesh) sm=o; });
+  let skinned=null;
+  if(sm){
+    const pos=sm.geometry.attributes.position, idx=sm.geometry.index;
+    let best=-1,bd=1e9;
+    for(let i=0;i<pos.count;i++){ const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i); const d=(x-0.06)**2+(y+0.12)**2+(z-0.02)**2; if(d<bd){bd=d;best=i;} }
+    const v=new THREE.Vector3(); sm.applyBoneTransform(best, sm.getVertexPosition ? sm.getVertexPosition(best,new THREE.Vector3()) : new THREE.Vector3(pos.getX(best),pos.getY(best),pos.getZ(best)));
+    skinned={idx:best, rest:[pos.getX(best),pos.getY(best),pos.getZ(best)], posed:[v.x,v.y,v.z], bones:sm.skeleton.bones.map(b=>b.name)};
+  }
+  window.__skin=skinned;
+  window.__done={h};
+},undefined,e=>{window.__done={err:String(e)};});
+</script></body></html>

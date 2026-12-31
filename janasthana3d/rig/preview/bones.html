@@ -1,0 +1,36 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#b9b9b9}canvas{display:block}</style></head>
+<body><script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const q=new URLSearchParams(location.search);
+const model=q.get('m'), bfile=q.get('b'), mode=q.get('mode')||'front';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(600,900); renderer.outputColorSpace=THREE.SRGBColorSpace; document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xb9b9b9);
+const cam=new THREE.PerspectiveCamera(30,600/900,0.005,100);
+scene.add(new THREE.AmbientLight(0xffffff,1.2));
+const key=new THREE.DirectionalLight(0xfff4e6,2.0); key.position.set(1.6,2.4,2.2); scene.add(key);
+const fill=new THREE.DirectionalLight(0xcfe0ff,0.8); fill.position.set(-2,1.4,1.2); scene.add(fill);
+const mat=(c)=>new THREE.MeshBasicMaterial({color:c,depthTest:false,transparent:true,opacity:0.95});
+const joints=['Hips','Spine','Spine1','Chest','Neck','Head','Shoulder','Arm','ForeArm','Hand','UpLeg','Leg','Foot','ToeBase'];
+Promise.all([new GLTFLoader().loadAsync(model), fetch(bfile).then(r=>r.json())]).then(([g,info])=>{
+  const m=g.scene; scene.add(m);
+  const box=new THREE.Box3().setFromObject(m); const size=box.getSize(new THREE.Vector3()); const c=box.getCenter(new THREE.Vector3()); const h=size.y;
+  const grp=new THREE.Group(); scene.add(grp);
+  for(const b of info.bones){
+    const col = b.name.startsWith('Left')?0x2f7bff : b.name.startsWith('Right')?0xff7a1f : 0xffd400;
+    const a=new THREE.Vector3(...b.head), t=new THREE.Vector3(...b.tail);
+    const sph=new THREE.Mesh(new THREE.SphereGeometry(h*0.008,10,8),mat(col)); sph.position.copy(a); sph.renderOrder=10; grp.add(sph);
+    const dir=t.clone().sub(a); const len=dir.length(); if(len<1e-6) continue;
+    const cyl=new THREE.Mesh(new THREE.CylinderGeometry(h*0.0035,h*0.0035,len,8),mat(col));
+    cyl.position.copy(a.clone().add(t).multiplyScalar(0.5));
+    cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.clone().normalize()); cyl.renderOrder=10; grp.add(cyl);
+  }
+  if(mode==='front'){cam.position.set(c.x,c.y+h*0.02,c.z+h*2.05);cam.lookAt(c);}
+  else if(mode==='side'){cam.position.set(c.x+h*2.05,c.y+h*0.02,c.z);cam.lookAt(c);}
+  else if(mode==='close'){cam.position.set(c.x+h*0.35,c.y+h*0.12,c.z+h*0.95);cam.lookAt(c.x,c.y+h*0.10,c.z);}
+  else if(mode==='legs'){cam.position.set(c.x+h*0.45,c.y-h*0.22,c.z+h*0.85);cam.lookAt(c.x,c.y-h*0.25,c.z);}
+  renderer.render(scene,cam); window.__done={h};
+}).catch(e=>{window.__done={err:String(e)};});
+</script></body></html>
