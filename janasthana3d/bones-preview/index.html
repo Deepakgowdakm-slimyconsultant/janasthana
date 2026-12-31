@@ -1,0 +1,4633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>JANASTHANA</title>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    position: fixed;
+    inset: 0;
+    background: #0c110c;
+    color: #efe2c6;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    touch-action: none;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  #gl {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+  .overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+    text-align: center;
+    z-index: 20;
+    transition: opacity 0.45s ease;
+  }
+  .hidden {
+    display: none !important;
+  }
+  #loadingScreen {
+    background: radial-gradient(circle at 50% 45%, #1c2219 0%, #0b0e0b 80%);
+    z-index: 30;
+  }
+  .load-title {
+    font-size: clamp(24px, 5vw, 38px);
+    letter-spacing: 0.28em;
+    color: #b98a3c;
+    margin: 0 0 24px 0;
+    font-weight: normal;
+  }
+  .load-track {
+    width: min(280px, 70vw);
+    height: 4px;
+    background: rgba(20, 18, 15, 0.9);
+    border: 1px solid rgba(185, 138, 60, 0.45);
+    overflow: hidden;
+  }
+  .load-fill {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, #8a6224, #dfc07a);
+    transition: width 0.2s ease;
+  }
+  .load-sub {
+    margin-top: 12px;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: rgba(239, 226, 198, 0.65);
+    text-transform: uppercase;
+  }
+
+  #titleScreen {
+    background: #0c110c;
+    cursor: pointer;
+    z-index: 25;
+  }
+  #titleBg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: brightness(0.42) contrast(1.06);
+    pointer-events: none;
+  }
+  #titleScrim {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 48%, rgba(12, 15, 12, 0.25) 0%, rgba(9, 11, 9, 0.85) 85%);
+    pointer-events: none;
+  }
+  .title-content {
+    position: relative;
+    z-index: 2;
+    max-width: 680px;
+    padding: 28px 32px;
+    background: rgba(12, 14, 12, 0.56);
+    border-top: 1px solid rgba(185, 138, 60, 0.55);
+    border-bottom: 1px solid rgba(185, 138, 60, 0.55);
+  }
+  .title-main {
+    margin: 0;
+    font-size: clamp(34px, 8vw, 68px);
+    letter-spacing: 0.24em;
+    font-weight: normal;
+    color: #efe2c6;
+    text-shadow: 0 3px 18px rgba(0, 0, 0, 0.85);
+    padding-left: 0.24em;
+  }
+  .title-rule {
+    width: 96px;
+    height: 1px;
+    background: rgba(185, 138, 60, 0.75);
+    margin: 16px auto;
+  }
+  .title-sub {
+    margin: 0;
+    font-size: clamp(13px, 2.6vw, 18px);
+    line-height: 1.5;
+    color: #d8c8a8;
+    font-style: italic;
+    letter-spacing: 0.03em;
+  }
+  .tap-prompt {
+    position: relative;
+    z-index: 2;
+    margin-top: 38px;
+    font-size: clamp(13px, 2.5vw, 16px);
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    color: #b98a3c;
+    animation: pulsePrompt 2.1s ease-in-out infinite;
+    padding-left: 0.26em;
+  }
+  @keyframes pulsePrompt {
+    0%, 100% { opacity: 0.45; }
+    50% { opacity: 1; }
+  }
+
+  body.hero-mode #titleScreen, body.hero-mode #titleBg, body.hero-mode #titleScrim, body.hero-mode #hud { display: none !important; }
+  #hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .kill-panel {
+    position: absolute;
+    top: max(14px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 8px 22px 9px;
+    background: rgba(13, 15, 12, 0.68);
+    border: 1px solid rgba(185, 138, 60, 0.45);
+    text-align: center;
+    min-width: 148px;
+  }
+  .kill-num {
+    font-size: clamp(28px, 6vw, 42px);
+    line-height: 1;
+    color: #efe2c6;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  }
+  .kill-label {
+    margin-top: 4px;
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    color: #b98a3c;
+    text-transform: uppercase;
+  }
+
+  .hp-wrap {
+    position: absolute;
+    left: max(16px, env(safe-area-inset-left));
+    bottom: max(18px, env(safe-area-inset-bottom));
+    padding: 8px 11px;
+    background: rgba(13, 15, 12, 0.72);
+    border: 1px solid rgba(185, 138, 60, 0.45);
+  }
+  .hp-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: #b98a3c;
+    margin-bottom: 5px;
+  }
+  #hpText {
+    color: #efe2c6;
+    letter-spacing: 0.08em;
+  }
+  .hp-track {
+    width: clamp(132px, 34vw, 210px);
+    height: 7px;
+    background: rgba(10, 10, 9, 0.9);
+    border: 1px solid rgba(185, 138, 60, 0.45);
+    overflow: hidden;
+  }
+  #hpFill {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, #986d2a, #d8ad56);
+    transition: width 0.14s ease-out;
+  }
+
+  #vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3;
+    background: radial-gradient(ellipse at 50% 44%, rgba(0,0,0,0) 46%, rgba(6,8,5,0.42) 100%);
+  }
+
+  #agniBtn {
+    position: absolute;
+    right: max(18px, env(safe-area-inset-right));
+    bottom: max(18px, env(safe-area-inset-bottom));
+    width: 74px;
+    height: 74px;
+    border-radius: 50%;
+    pointer-events: auto;
+    cursor: pointer;
+    background: rgba(18, 15, 12, 0.82);
+    border: 1px solid #b98a3c;
+    box-shadow: 0 0 18px rgba(180, 82, 42, 0.35), inset 0 0 14px rgba(185, 138, 60, 0.18);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    touch-action: none;
+  }
+  #agniBtn.ready {
+    border-color: #e2b862;
+    box-shadow: 0 0 22px rgba(255, 122, 42, 0.48), inset 0 0 16px rgba(255, 122, 42, 0.25);
+  }
+  #agniBtn.cooldown {
+    border-color: rgba(185, 138, 60, 0.45);
+    box-shadow: 0 0 8px rgba(0, 0, 0, 0.5);
+  }
+  #agniSweep {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .agni-inner {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  #agniName {
+    font-size: 13px;
+    letter-spacing: 0.18em;
+    color: #efe2c6;
+    padding-left: 0.18em;
+  }
+  #agniCd {
+    font-size: 18px;
+    color: #b98a3c;
+    line-height: 1.1;
+    display: none;
+  }
+  #agniBtn.cooldown #agniName {
+    font-size: 9px;
+    letter-spacing: 0.16em;
+    color: rgba(239, 226, 198, 0.55);
+  }
+  #agniBtn.cooldown #agniCd {
+    display: block;
+  }
+
+  #waveBanner {
+    position: absolute;
+    top: 23%;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 10px 34px;
+    background: rgba(12, 14, 11, 0.78);
+    border-top: 1px solid rgba(185, 138, 60, 0.7);
+    border-bottom: 1px solid rgba(185, 138, 60, 0.7);
+    font-size: clamp(20px, 4.5vw, 30px);
+    letter-spacing: 0.3em;
+    color: #efe2c6;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    white-space: nowrap;
+    padding-left: calc(34px + 0.3em);
+  }
+  #waveBanner.show {
+    opacity: 1;
+  }
+
+  #damageVignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9;
+    background: radial-gradient(circle at 50% 50%, rgba(138, 61, 51, 0) 52%, rgba(155, 38, 28, 0.55) 100%);
+    opacity: 0;
+    transition: opacity 0.12s ease-out;
+  }
+
+  #stickBase {
+    position: fixed;
+    width: 106px;
+    height: 106px;
+    margin-left: -53px;
+    margin-top: -53px;
+    border-radius: 50%;
+    border: 1px solid rgba(185, 138, 60, 0.55);
+    background: rgba(15, 16, 13, 0.38);
+    pointer-events: none;
+    z-index: 12;
+    display: none;
+  }
+  #stickKnob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 42px;
+    height: 42px;
+    margin-left: -21px;
+    margin-top: -21px;
+    border-radius: 50%;
+    border: 1px solid rgba(226, 184, 98, 0.85);
+    background: rgba(185, 138, 60, 0.36);
+  }
+
+  #pauseOverlay {
+    background: rgba(10, 12, 10, 0.72);
+    z-index: 24;
+  }
+  .modal-box {
+    padding: 28px 36px;
+    background: rgba(13, 15, 12, 0.88);
+    border-top: 1px solid rgba(185, 138, 60, 0.7);
+    border-bottom: 1px solid rgba(185, 138, 60, 0.7);
+    max-width: 480px;
+  }
+  .modal-title {
+    margin: 0;
+    font-size: clamp(24px, 5.5vw, 38px);
+    letter-spacing: 0.22em;
+    color: #efe2c6;
+    font-weight: normal;
+    padding-left: 0.22em;
+  }
+  .modal-stat {
+    margin: 18px 0 6px;
+    font-size: clamp(28px, 6vw, 42px);
+    color: #b98a3c;
+  }
+  .modal-sub {
+    margin: 0 0 22px;
+    font-size: 12px;
+    letter-spacing: 0.22em;
+    color: rgba(239, 226, 198, 0.72);
+    text-transform: uppercase;
+  }
+  .modal-action {
+    font-size: 14px;
+    letter-spacing: 0.22em;
+    color: #b98a3c;
+    text-transform: uppercase;
+    animation: pulsePrompt 2.1s ease-in-out infinite;
+  }
+
+  #gameOverOverlay {
+    background: rgba(10, 9, 8, 0.78);
+    cursor: pointer;
+    z-index: 26;
+  }
+
+  #errorScreen {
+    background: #120d0c;
+    color: #f0cfc4;
+    z-index: 50;
+  }
+  #errorMsg {
+    max-width: 560px;
+    margin-top: 14px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #d8a294;
+    word-break: break-word;
+  }
+  #fpsReadout {
+    position: fixed; left: 14px; bottom: 14px; z-index: 40;
+    font: 600 15px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #cfe6c8; background: rgba(8, 14, 10, 0.55);
+    padding: 6px 10px; border-radius: 6px; letter-spacing: 0.02em;
+    pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+  }
+  #controlsHint {
+    position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%);
+    padding: 9px 18px; border-radius: 9px; max-width: 92vw;
+    background: rgba(9, 13, 13, 0.60); color: #f0e3cd;
+    font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.03em;
+    border: 1px solid rgba(240, 227, 205, 0.20); pointer-events: none;
+    z-index: 40; text-align: center; transition: opacity 1.4s ease;
+  }
+  #controlsHint.faded { opacity: 0; }
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.168.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.168.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="damageVignette"></div>
+
+<div id="hud" class="hidden">
+  <div class="kill-panel">
+    <div id="killNum" class="kill-num">0</div>
+    <div class="kill-label">RAKSHASAS SLAIN</div>
+  </div>
+  <div class="hp-wrap">
+    <div class="hp-meta"><span>RAMA</span><span id="hpText">100</span></div>
+    <div class="hp-track"><div id="hpFill"></div></div>
+  </div>
+  <div id="vignette"></div>
+  <div id="agniBtn" class="ready" role="button" aria-label="Agni Astra">
+    <div id="agniSweep"></div>
+    <div class="agni-inner">
+      <span id="agniName">AGNI</span>
+      <span id="agniCd">22</span>
+    </div>
+  </div>
+  <div id="waveBanner">WAVE I</div>
+</div>
+
+<div id="stickBase"><div id="stickKnob"></div></div>
+<div id="fpsReadout">-- fps</div>
+
+<div id="controlsHint">WASD or arrows to move &nbsp;&middot;&nbsp; mouse to look &nbsp;&middot;&nbsp; hold click (or Space) to draw, release to loose &nbsp;&middot;&nbsp; Esc frees the cursor</div>
+
+<div id="loadingScreen" class="overlay">
+  <h1 class="load-title">JANASTHANA</h1>
+  <div class="load-track"><div id="loadFill" class="load-fill"></div></div>
+  <div id="loadSub" class="load-sub">Entering Dandakaranya</div>
+</div>
+
+<div id="titleScreen" class="overlay hidden">
+  <img id="titleBg" alt="">
+  <div id="titleScrim"></div>
+  <div class="title-content">
+    <h1 class="title-main">JANASTHANA</h1>
+    <div class="title-rule"></div>
+    <p class="title-sub">Rama alone, on foot, against the rakshasas of Janasthana</p>
+  </div>
+  <div class="tap-prompt">Tap to begin</div>
+</div>
+
+<div id="pauseOverlay" class="overlay hidden">
+  <div class="modal-box">
+    <h2 class="modal-title">PAUSED</h2>
+    <div class="title-rule"></div>
+    <p class="modal-sub" style="margin-bottom:0">Press P to resume</p>
+  </div>
+</div>
+
+<div id="gameOverOverlay" class="overlay hidden">
+  <div class="modal-box">
+    <h2 class="modal-title">THE FIELD IS LOST</h2>
+    <div id="finalKills" class="modal-stat">0</div>
+    <div class="modal-sub">RAKSHASAS SLAIN</div>
+    <div class="modal-action">Tap to fight again</div>
+  </div>
+</div>
+
+<div id="errorScreen" class="overlay hidden">
+  <h2 class="modal-title">SCENE FAILED</h2>
+  <div id="errorMsg"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ---- boneanim.js, folded in ----
+// Bone animation layer for the two rigged characters.
+// Every pose here is written onto the 22-bone Mixamo-style skeleton, so the mesh deforms
+// through skinning instead of being moved as separate rigid pieces.
+
+const TMP = new THREE.Vector3();
+const TMP2 = new THREE.Vector3();
+const QT = new THREE.Quaternion();
+
+// ---------------------------------------------------------------- model plumbing
+
+// Wrap a loaded GLB so the game can place it like any other object: feet on y=0, `height`
+// metres tall, facing -Z (the scene's forward).
+class Rig {
+  constructor(scene, opts = {}) {
+    const height = opts.height || 1.85;
+    this.holder = new THREE.Group();
+    const box = new THREE.Box3().setFromObject(scene);
+    const h = Math.max(0.001, box.max.y - box.min.y);
+    const s = height / h;
+    scene.scale.setScalar(s);
+    scene.position.set(0, -box.min.y * s, 0);
+    if (opts.turn !== false) scene.rotation.y = opts.turn === undefined ? Math.PI : opts.turn;
+    this.holder.add(scene);
+    this.scene = scene;
+    this.skinned = [];
+    this.bones = {};
+    scene.traverse((o) => {
+      if (o.isSkinnedMesh) { this.skinned.push(o); o.frustumCulled = false; }
+      if (o.isBone) {
+        this.bones[o.name] = o;
+        o.userData.restQ = o.quaternion.clone();
+        o.userData.restP = o.position.clone();
+      }
+    });
+    this.b = this.bones;
+  }
+
+  // Every bone back to its bind rotation. Poses are written as offsets from this.
+  rest() {
+    for (const n in this.bones) {
+      const bn = this.bones[n];
+      bn.quaternion.copy(bn.userData.restQ);
+      bn.position.copy(bn.userData.restP);
+    }
+  }
+
+  // rotate in the bone's own frame, accumulating on whatever is already there
+  r(name, x, y, z) {
+    const bn = this.bones[name];
+    if (!bn) return;
+    if (x) bn.rotateX(x);
+    if (y) bn.rotateY(y);
+    if (z) bn.rotateZ(z);
+  }
+
+  // write a world-space-ish local target for a bone, relative to the holder
+  local(x, y, z) {
+    return new THREE.Vector3(x, y, z);
+  }
+}
+
+// ---------------------------------------------------------------- two-bone IK
+
+function aimBone(bone, targetWorld) {
+  if (!bone) return;
+  const child = bone.children.find((c) => c.isBone);
+  if (!child) return;
+  bone.updateWorldMatrix(true, false);
+  const bp = TMP.setFromMatrixPosition(bone.matrixWorld);
+  const cp = TMP2.setFromMatrixPosition(child.matrixWorld);
+  const cur = cp.sub(bp).normalize();
+  const want = targetWorld.clone().sub(bp).normalize();
+  const q = new THREE.Quaternion().setFromUnitVectors(cur, want);
+  const parentQ = new THREE.Quaternion();
+  bone.parent.getWorldQuaternion(parentQ);
+  const inv = parentQ.clone().invert();
+  bone.quaternion.premultiply(inv.multiply(q).multiply(parentQ));
+  bone.updateWorldMatrix(false, true);
+}
+
+function ikArm(upper, lower, hand, targetWorld, poleWorld) {
+  if (!upper || !lower || !hand) return;
+  upper.updateWorldMatrix(true, false);
+  const S = new THREE.Vector3().setFromMatrixPosition(upper.matrixWorld);
+  const E = new THREE.Vector3().setFromMatrixPosition(lower.matrixWorld);
+  const H = new THREE.Vector3().setFromMatrixPosition(hand.matrixWorld);
+  const L1 = S.distanceTo(E), L2 = E.distanceTo(H);
+  const toT = targetWorld.clone().sub(S);
+  let d = toT.length();
+  d = Math.min(Math.max(d, Math.abs(L1 - L2) + 1e-3), L1 + L2 - 1e-3);
+  const dir = toT.normalize();
+  const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+  const hgt = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  const base = S.clone().add(dir.clone().multiplyScalar(a));
+  const pole = poleWorld.clone().sub(S);
+  const perp = pole.sub(dir.clone().multiplyScalar(pole.dot(dir)));
+  if (perp.lengthSq() < 1e-9) perp.set(0, -1, 0);
+  perp.normalize();
+  const elbow = base.add(perp.multiplyScalar(hgt));
+  aimBone(upper, elbow);
+  aimBone(lower, targetWorld);
+}
+
+// ---------------------------------------------------------------- Rama
+
+// One pose writer for Rama: locomotion under a bow pose, breath on top of both.
+// st = { phase, speed (0..1 walk..run), aim (0..1), draw (0..1), kick (0..1), t }
+function ramaPose(rig, st) {
+  const b = rig.b;
+  rig.rest();
+  const speed = st.speed || 0;
+  const ph = st.phase || 0;
+  const t = st.t || 0;
+  const amp = 0.62 * (0.45 + 0.55 * speed);
+
+  // --- legs
+  const sw = Math.sin(ph) * amp;
+  rig.r('LeftUpLeg', -sw, 0, 0);
+  rig.r('RightUpLeg', sw, 0, 0);
+  rig.r('LeftLeg', Math.max(0, Math.sin(ph + 1.4)) * (0.75 + 0.5 * speed), 0, 0);
+  rig.r('RightLeg', Math.max(0, Math.sin(ph + 1.4 + Math.PI)) * (0.75 + 0.5 * speed), 0, 0);
+  rig.r('LeftFoot', -sw * 0.35, 0, 0);
+  rig.r('RightFoot', sw * 0.35, 0, 0);
+
+  // --- hips: bob with the stride, roll with the weight, lean into the run
+  const hips = b.Hips;
+  if (hips) {
+    hips.position.y += Math.abs(Math.sin(ph)) * 0.035 * (0.4 + speed) - 0.02 * speed;
+    rig.r('Hips', 0, Math.sin(ph) * 0.05 * speed, 0);
+  }
+  rig.r('Spine', 0.04 + 0.16 * speed, -Math.sin(ph) * 0.06 * speed, 0);
+  rig.r('Spine1', 0.03 + 0.10 * speed, Math.sin(ph) * 0.04 * speed, 0);
+
+  // --- breath, always running underneath
+  const breath = Math.sin(t * 1.5);
+  rig.r('Chest', 0.018 * breath * (1 - 0.5 * speed), 0, 0);
+  rig.r('Neck', -0.012 * breath, 0, 0);
+
+  // --- arms: swing on the run, then the bow pose takes over by weight
+  const armSw = Math.sin(ph) * (0.55 * speed);
+  rig.r('LeftArm', -0.15 - armSw * 0.7, 0, -0.10);
+  rig.r('RightArm', 0.15 + armSw * 0.7, 0, 0.10);
+  rig.r('LeftForeArm', -0.25 - 0.25 * speed, 0, 0);
+  rig.r('RightForeArm', -0.20 - 0.20 * speed, 0, 0);
+
+  // --- aim and draw: both hands go to the bow, blended in by st.aim
+  const aimW = Math.min(1, Math.max(0, st.aim || 0));
+  if (aimW > 0.001) {
+    const saved = {};
+    for (const n of ['LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand']) {
+      if (b[n]) saved[n] = b[n].quaternion.clone();
+    }
+    rig.holder.updateMatrixWorld(true);
+    const d = Math.min(1, Math.max(0, st.draw || 0));
+    const kick = st.kick || 0;
+    const wp = (bn) => (bn ? new THREE.Vector3().setFromMatrixPosition(bn.matrixWorld) : new THREE.Vector3());
+    const aim = new THREE.Vector3(st.aimX || 0, 0, st.aimZ === undefined ? -1 : st.aimZ);
+    if (aim.lengthSq() < 1e-6) aim.set(0, 0, -1);
+    aim.normalize();
+    const shL = wp(b.LeftArm), shR = wp(b.RightArm), hd = wp(b.Head), hip = wp(b.Hips);
+    // which side is his left, measured rather than assumed: the shoulder's offset from the hips
+    const outward = shL.clone().sub(hip).setY(0).normalize();
+    const up = new THREE.Vector3(0, 1, 0);
+    // bow hand: straight out along the shot, a hand's width to his left, at shoulder height
+    const bowT = shL.clone().addScaledVector(aim, 0.52).addScaledVector(outward, 0.03).setY(shL.y + 0.03 + 0.02 * kick);
+    const bowPole = shL.clone().addScaledVector(outward, 0.55).addScaledVector(up, -0.45);
+    ikArm(b.LeftArm, b.LeftForeArm, b.LeftHand, bowT, bowPole);
+    // draw hand: to the jaw at full draw, and back past the shoulder as the string lets go
+    const restT = shR.clone().addScaledVector(aim, 0.30).addScaledVector(outward, -0.12).setY(shR.y - 0.16);
+    const fullT = hd.clone().addScaledVector(aim, 0.13).addScaledVector(outward, -0.08).setY(hd.y - 0.06);
+    const drawT = restT.clone().lerp(fullT, d);
+    const drawPole = shR.clone().addScaledVector(outward, -0.55).addScaledVector(up, 0.30);
+    ikArm(b.RightArm, b.RightForeArm, b.RightHand, drawT, drawPole);
+    // head and torso turn down the shot
+    rig.r('Spine1', 0, 0.10 * aimW, 0);
+    rig.r('Chest', 0, 0.12 * aimW, 0);
+    rig.r('Neck', -0.06 * aimW, 0.30 * aimW, 0);
+    rig.r('Head', 0.10 * aimW, 0.34 * aimW, 0);
+    for (const n in saved) {
+      const bn = b[n];
+      if (!bn) continue;
+      bn.quaternion.slerp(saved[n], 1 - aimW);
+    }
+  }
+  rig.holder.updateMatrixWorld(true);
+}
+
+// ---------------------------------------------------------------- Rakshasa
+
+// st = { phase, speed (0..1), wind (0..1 telegraph), thrust (0..1), t, seed }
+function rakPose(rig, st) {
+  const b = rig.b;
+  rig.rest();
+  const speed = st.speed || 0;
+  const ph = st.phase || 0;
+  const t = st.t || 0;
+  const seed = st.seed || 0;
+  const amp = 0.55 * (0.4 + 0.6 * speed);
+
+  const sw = Math.sin(ph) * amp;
+  rig.r('LeftUpLeg', -sw, 0, 0);
+  rig.r('RightUpLeg', sw, 0, 0);
+  rig.r('LeftLeg', Math.max(0, Math.sin(ph + 1.4)) * 0.85, 0, 0);
+  rig.r('RightLeg', Math.max(0, Math.sin(ph + 1.4 + Math.PI)) * 0.85, 0, 0);
+  rig.r('LeftFoot', -sw * 0.3, 0, 0);
+  rig.r('RightFoot', sw * 0.3, 0, 0);
+
+  const hips = b.Hips;
+  if (hips) hips.position.y += Math.abs(Math.sin(ph)) * 0.03 * (0.4 + speed);
+  // hunched, heavy: a permanent forward lean with a slow breath under it
+  const breath = Math.sin(t * 1.1 + seed);
+  rig.r('Spine', 0.13 + 0.05 * speed + 0.015 * breath, Math.sin(ph) * 0.05 * speed, 0);
+  rig.r('Spine1', 0.10, 0, 0);
+  rig.r('Chest', 0.06, 0, 0);
+  rig.r('Neck', -0.20, 0, 0);
+  rig.r('Head', -0.10 + 0.02 * breath, 0, 0);
+
+  // off arm swings; spear arm holds the shaft across the body
+  rig.r('LeftArm', -0.30 - sw * 0.6, 0, -0.16);
+  rig.r('LeftForeArm', -0.55, 0, 0);
+  rig.r('RightArm', -0.55, 0, 0.18);
+  rig.r('RightForeArm', -1.05, 0, 0);
+
+  const wind = Math.min(1, Math.max(0, st.wind || 0));
+  const thrust = Math.min(1, Math.max(0, st.thrust || 0));
+  if (wind > 0) {
+    // the tell: the spear arm goes up and back, the chest coils away from him
+    rig.r('RightArm', -1.35 * wind, 0.25 * wind, 0.30 * wind);
+    rig.r('RightForeArm', -0.55 * wind, 0, 0);
+    rig.r('Chest', 0, -0.30 * wind, 0);
+    rig.r('Spine1', 0, -0.22 * wind, 0);
+    if (b.Hips) b.Hips.position.y += 0.02 * wind;
+  }
+  if (thrust > 0) {
+    // the strike: the arm drives forward and the chest turns through it
+    const e = thrust < 0.35 ? thrust / 0.35 : 1 - (thrust - 0.35) / 0.65;
+    rig.r('RightArm', -1.30 * e + 0.85 * e, 0, -0.20 * e);
+    rig.r('RightForeArm', -1.30 * e + 1.25 * e, 0, 0);
+    rig.r('Chest', 0, 0.40 * e, 0);
+    rig.r('Spine1', 0, 0.26 * e, 0);
+    rig.r('LeftUpLeg', -0.35 * e, 0, 0);
+    rig.r('LeftLeg', 0.30 * e, 0, 0);
+  }
+  rig.holder.updateMatrixWorld(true);
+}
+
+// ---------------------------------------------------------------- kilt vs thigh
+
+// The kilt is skinned to the hips, so a raised thigh cuts straight through it. Once per
+// frame, for the characters close enough to see it, push the cloth vertices that the thigh
+// has swung into back out to the thigh surface. Prepared once per character: the vertex
+// subset, its bind position and how far outside the thigh it hung at rest.
+function prepareKilt(rig) {
+  const mesh = rig.skinned[0];
+  if (!mesh || !mesh.skeleton) return null;
+  const sk = mesh.skeleton;
+  const boneIndex = (n) => sk.bones.findIndex((x) => x.name === n);
+  const iHip = boneIndex('Hips');
+  const iUL = boneIndex('LeftUpLeg'), iUR = boneIndex('RightUpLeg');
+  const iLL = boneIndex('LeftLeg'), iLR = boneIndex('RightLeg');
+  if (iHip < 0 || iUL < 0 || iUR < 0) return null;
+  const pos = mesh.geometry.attributes.position;
+  const J = mesh.geometry.attributes.skinIndex;
+  const Wt = mesh.geometry.attributes.skinWeight;
+  const clothBones = new Set([iHip, boneIndex('Spine'), boneIndex('Spine1')]);
+  // bind-pose capsule endpoints, in mesh space
+  const bindHead = (i) => new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(sk.boneInverses[i]).invert());
+  const pairs = [[iUL, iLL], [iUR, iLR]];
+  const restCaps = pairs.map(([a, c]) => ({ a: bindHead(a), b: bindHead(c) }));
+  const distToSeg = (p, c) => {
+    const seg = TMP.subVectors(c.b, c.a);
+    const L = seg.length();
+    if (L < 1e-6) return 9;
+    const t = Math.min(1, Math.max(0, TMP2.subVectors(p, c.a).dot(seg) / (L * L)));
+    return p.distanceTo(c.a.clone().addScaledVector(seg, t));
+  };
+  // thigh radius, measured off the skin that is bound to the thigh itself
+  const legIdx = [iUL, iUR];
+  const radii = [];
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    let dom = -1, dw = -1;
+    for (let k = 0; k < 4; k++) { const w = Wt.getComponent(i, k); if (w > dw) { dw = w; dom = J.getComponent(i, k); } }
+    const li = legIdx.indexOf(dom);
+    if (li < 0 || dw < 0.6) continue;
+    v.set(pos.getX(i), pos.getY(i), pos.getZ(i));
+    radii.push(distToSeg(v, restCaps[li]));
+  }
+  radii.sort((x, y) => x - y);
+  const thighR = radii.length ? radii[Math.floor(radii.length * 0.9)] : 0.08;
+  const R = thighR * 1.05;
+  const idx = [];
+  const restD = [];
+  for (let i = 0; i < pos.count; i++) {
+    let hipw = 0;
+    for (let k = 0; k < 4; k++) if (clothBones.has(J.getComponent(i, k))) hipw += Wt.getComponent(i, k);
+    if (hipw < 0.2) continue;
+    v.set(pos.getX(i), pos.getY(i), pos.getZ(i));
+    const d = Math.min(distToSeg(v, restCaps[0]), distToSeg(v, restCaps[1]));
+    idx.push(i);
+    restD.push(d);
+  }
+  const base = new Float32Array(pos.array.length);
+  base.set(pos.array);
+  return {
+    mesh, idx: new Int32Array(idx), restD: new Float32Array(restD), base, R,
+    pairs, thighR,
+    hipI: iHip, ulI: iUL, urI: iUR, llI: iLL, lrI: iLR
+  };
+}
+
+// Run once per frame per visible character, after the skeleton has been posed and its world
+// matrices updated. Writes into the bind positions, so it starts from the base copy each time.
+function kiltPush(k, pushed) {
+  if (!k) return 0;
+  const { mesh, idx, restD, base, R } = k;
+  const sk = mesh.skeleton;
+  const pos = mesh.geometry.attributes.position;
+  const arr = pos.array;
+  const hipM = new THREE.Matrix4().multiplyMatrices(sk.bones[k.hipI].matrixWorld, sk.boneInverses[k.hipI]);
+  const hipInv = new THREE.Matrix4().copy(hipM).invert();
+  const caps = [[k.ulI, k.llI], [k.urI, k.lrI]].map(([a, c]) => ({
+    a: new THREE.Vector3().setFromMatrixPosition(sk.bones[a].matrixWorld),
+    b: new THREE.Vector3().setFromMatrixPosition(sk.bones[c].matrixWorld)
+  }));
+  const v = new THREE.Vector3(), seg = new THREE.Vector3(), q = new THREE.Vector3(), d = new THREE.Vector3();
+  let moved = 0;
+  for (let n = 0; n < idx.length; n++) {
+    const i = idx[n];
+    const i3 = i * 3;
+    // back to the bind position before testing, so the push never accumulates
+    arr[i3] = base[i3]; arr[i3 + 1] = base[i3 + 1]; arr[i3 + 2] = base[i3 + 2];
+    if (restD[n] <= R * 1.02) continue;
+    v.set(base[i3], base[i3 + 1], base[i3 + 2]).applyMatrix4(hipM);
+    let hit = false;
+    for (let c = 0; c < 2; c++) {
+      const cap = caps[c];
+      seg.subVectors(cap.b, cap.a);
+      const L = seg.length();
+      if (L < 1e-6) continue;
+      const tt = Math.min(1, Math.max(0, d.subVectors(v, cap.a).dot(seg) / (L * L)));
+      q.copy(cap.a).addScaledVector(seg, tt);
+      d.subVectors(v, q);
+      const dl = d.length();
+      if (dl < R && dl > 1e-5) { v.copy(q).addScaledVector(d, Math.min(R - dl, 0.04) / dl); hit = true; }
+    }
+    if (hit) {
+      v.applyMatrix4(hipInv);
+      arr[i3] = v.x; arr[i3 + 1] = v.y; arr[i3 + 2] = v.z;
+      moved++;
+    }
+  }
+  if (moved) pos.needsUpdate = true;
+  if (pushed) pushed.moved = moved;
+  return moved;
+}
+
+// ---------------------------------------------------------------- hanging cloth
+
+// A panel of the generated mesh is weighted to the thigh, so when the thigh swings the panel
+// swings with it and reads as a flat slab stuck through the hip. Vertices that sit well
+// outside the thigh's own capsule are cloth hanging off the leg, not skin wrapping it: most
+// of their weight moves to the hips, so the panel hangs from the waist while the leg skin
+// stays on the leg. Runs once, on Rama only; the rakshasas share their geometry.
+function hangCloth(rig) {
+  const mesh = rig.skinned[0];
+  if (!mesh || !mesh.skeleton || !mesh.geometry.attributes.skinWeight) return 0;
+  const sk = mesh.skeleton;
+  const boneIndex = (n) => sk.bones.findIndex((x) => x.name === n);
+  const iHip = boneIndex('Hips');
+  const iUL = boneIndex('LeftUpLeg'), iUR = boneIndex('RightUpLeg');
+  const iLL = boneIndex('LeftLeg'), iLR = boneIndex('RightLeg');
+  if (iHip < 0 || iUL < 0 || iUR < 0) return 0;
+  const geo = mesh.geometry;
+  const pos = geo.attributes.position;
+  const J = geo.attributes.skinIndex;
+  const Wt = geo.attributes.skinWeight;
+  const bindHead = (i) => new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(sk.boneInverses[i]).invert());
+  const caps = [[iUL, iLL], [iUR, iLR]].map(([a, c]) => ({ a: bindHead(a), b: bindHead(c) }));
+  const seg = new THREE.Vector3(), q = new THREE.Vector3(), d = new THREE.Vector3();
+  const dist = (p, c) => {
+    seg.subVectors(c.b, c.a);
+    const L = seg.length();
+    if (L < 1e-6) return 9;
+    const t = Math.min(1, Math.max(0, d.subVectors(p, c.a).dot(seg) / (L * L)));
+    return p.distanceTo(q.copy(c.a).addScaledVector(seg, t));
+  };
+  const legIdx = [iUL, iUR];
+  const v = new THREE.Vector3();
+  const w = new Float32Array(pos.count * 4);
+  const j = new Uint16Array(pos.count * 4);
+  for (let i = 0; i < pos.count; i++) {
+    for (let k = 0; k < 4; k++) { w[i * 4 + k] = Wt.getComponent(i, k); j[i * 4 + k] = J.getComponent(i, k); }
+  }
+  // thigh radius from the skin that is bound to the thigh itself
+  const radii = [];
+  for (let i = 0; i < pos.count; i++) {
+    let dom = -1, dw = -1;
+    for (let k = 0; k < 4; k++) if (w[i * 4 + k] > dw) { dw = w[i * 4 + k]; dom = j[i * 4 + k]; }
+    const li = legIdx.indexOf(dom);
+    if (li < 0 || dw < 0.6) continue;
+    v.set(pos.getX(i), pos.getY(i), pos.getZ(i));
+    radii.push(dist(v, caps[li]));
+  }
+  radii.sort((a, b) => a - b);
+  const R = (radii.length ? radii[Math.floor(radii.length * 0.9)] : 0.08) * 1.05;
+  let moved = 0;
+  for (let i = 0; i < pos.count; i++) {
+    let dom = -1, dw = -1;
+    for (let k = 0; k < 4; k++) if (w[i * 4 + k] > dw) { dw = w[i * 4 + k]; dom = j[i * 4 + k]; }
+    const li = legIdx.indexOf(dom);
+    if (li < 0 || dw < 0.5) continue;
+    v.set(pos.getX(i), pos.getY(i), pos.getZ(i));
+    if (dist(v, caps[li]) <= R) continue;
+    const freed = dw * 0.8;
+    let hipSlot = -1, freeSlot = -1, small = 9, smallSlot = 0;
+    for (let k = 0; k < 4; k++) {
+      if (j[i * 4 + k] === iHip) hipSlot = k;
+      if (j[i * 4 + k] === dom) w[i * 4 + k] -= freed;
+      if (w[i * 4 + k] < small) { small = w[i * 4 + k]; smallSlot = k; }
+    }
+    if (hipSlot >= 0) w[i * 4 + hipSlot] += freed;
+    else { j[i * 4 + smallSlot] = iHip; w[i * 4 + smallSlot] = freed; }
+    let sum = 0;
+    for (let k = 0; k < 4; k++) sum += w[i * 4 + k];
+    if (sum > 1e-5) for (let k = 0; k < 4; k++) w[i * 4 + k] /= sum;
+    moved++;
+  }
+  // The cloak is owned by the upper spine, so it hangs off the back as a flat sheet and
+  // stands away from the body. Everything of it below the chest is handed to the hips, so
+  // the panel drapes from the waist and follows the walk instead of the shoulders.
+  const iS1 = boneIndex('Spine1'), iSp = boneIndex('Spine');
+  const hipP = bindHead(iHip);
+  if (iS1 >= 0) {
+    for (let i = 0; i < pos.count; i++) {
+      let dom = -1, dw = -1;
+      for (let k = 0; k < 4; k++) if (w[i * 4 + k] > dw) { dw = w[i * 4 + k]; dom = j[i * 4 + k]; }
+      if (dom !== iS1 && dom !== iSp) continue;
+      const y = pos.getY(i);
+      if (y > hipP.y + 0.06) continue;
+      const dx = pos.getX(i) - hipP.x, dz = pos.getZ(i) - hipP.z;
+      if (Math.hypot(dx, dz) < 0.10) continue;
+      const freed = dw * 0.7;
+      let hipSlot = -1, small = 9, smallSlot = 0;
+      for (let k = 0; k < 4; k++) {
+        if (j[i * 4 + k] === iHip) hipSlot = k;
+        if (j[i * 4 + k] === dom) w[i * 4 + k] -= freed;
+        if (w[i * 4 + k] < small) { small = w[i * 4 + k]; smallSlot = k; }
+      }
+      if (hipSlot >= 0) w[i * 4 + hipSlot] += freed;
+      else { j[i * 4 + smallSlot] = iHip; w[i * 4 + smallSlot] = freed; }
+      let sum = 0;
+      for (let k = 0; k < 4; k++) sum += w[i * 4 + k];
+      if (sum > 1e-5) for (let k = 0; k < 4; k++) w[i * 4 + k] /= sum;
+      moved++;
+    }
+  }
+  if (!moved) return 0;
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(w, 4));
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(j, 4));
+  geo.attributes.skinWeight.needsUpdate = true;
+  geo.attributes.skinIndex.needsUpdate = true;
+  return moved;
+}
+
+// ---- end ----
+
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
+
+(function () {
+  'use strict';
+
+  // Constants & exact sampled palette
+  const PAL = {
+    ramaSkin: 0x7b5236,
+    ramaDhoti: 0xa87c45,
+    ramaSash: 0x6f4f33,
+    ramaLocks: 0x241a13,
+    ramaBracer: 0x4a3524,
+    bowWood: 0x4a2318,
+    gold: 0xb98a3c,
+    rakSkin: 0x8a3d33,
+    rakArmor: 0x55524d,
+    rakKilt: 0x4a4532,
+    rakEyes: 0xff7a2a,
+    ash: '#4c4239',
+    dirt: '#63554a',
+    embers: '#b4522a',
+    fogHex: 0x131a12,
+    skyHemi: 0x3b4a3a,
+    groundHemi: 0x1a1512,
+    dirLight: 0xffd9a0,
+    leaves: 0x2f3a26
+  };
+
+  const FOREST_URL = '../../art/environments/dandakaranya-forest.jpg';
+  const BATTLEFIELD_URL = '../../art/environments/janasthana-battlefield.jpg';
+
+  const ARENA_RADIUS = 60;
+  const PLAY_RADIUS = 9.5;         // the open ground inside the brush line
+  const RAK_WINDUP = 0.55;         // the tell before a strike lands
+  const RAMA_SPEED = 5.2;
+  // model-space direction the drawn bow points (poseArcher's bow hand position)
+  const RAMA_SHOT_LOCAL = Math.atan2(0.30, -0.56);
+  const FIRE_INTERVAL = 0.42;
+  const FIRE_RANGE = 26;
+  const ARROW_SPEED = 45;
+  const ARROW_HIT_RADIUS = 1.0;
+  const AGNI_RADIUS = 9.0;
+  const AGNI_DURATION = 0.6;
+  const AGNI_COOLDOWN = 22.0;
+  const RAK_ATTACK_RANGE = 1.9;
+  const RAK_ATTACK_INTERVAL = 1.35;
+  const RAK_DAMAGE = 5;
+  const DEATH_FADE_DURATION = 0.6;
+  const MAX_ALIVE_ENEMIES = 45;
+  const WAVE_COUNTS = [6, 10, 16, 24];
+
+  // DOM handles
+  const canvas = document.getElementById('gl');
+  const loadingScreen = document.getElementById('loadingScreen');
+  const loadFill = document.getElementById('loadFill');
+  const titleScreen = document.getElementById('titleScreen');
+  const titleBg = document.getElementById('titleBg');
+  const hudEl = document.getElementById('hud');
+  const killNumEl = document.getElementById('killNum');
+  const hpTextEl = document.getElementById('hpText');
+  const hpFillEl = document.getElementById('hpFill');
+  const agniBtn = document.getElementById('agniBtn');
+  const agniSweep = document.getElementById('agniSweep');
+  const agniCdEl = document.getElementById('agniCd');
+  const waveBannerEl = document.getElementById('waveBanner');
+  const damageVignette = document.getElementById('damageVignette');
+  const stickBaseEl = document.getElementById('stickBase');
+  const stickKnobEl = document.getElementById('stickKnob');
+  const pauseOverlay = document.getElementById('pauseOverlay');
+  const gameOverOverlay = document.getElementById('gameOverOverlay');
+  const finalKillsEl = document.getElementById('finalKills');
+  const errorScreen = document.getElementById('errorScreen');
+  const errorMsgEl = document.getElementById('errorMsg');
+
+  function showError(err) {
+    const msg = (err && err.message) ? err.message : String(err);
+    window.__j3dError = msg;
+    errorMsgEl.textContent = msg;
+    errorScreen.classList.remove('hidden');
+    loadingScreen.classList.add('hidden');
+  }
+
+  // Game state
+  let mode = 'loading'; // 'loading' | 'title' | 'playing' | 'paused' | 'gameover'
+  let kills = 0;
+  let hp = 100;
+  let wave = 0;
+  let aliveCount = 0;
+  let pendingWaveSpawns = 0;
+  let waveBannerTimer = 0;
+  let nextWaveDelay = 0;
+  let fireCooldown = 0;
+  let astraCooldown = 0;
+  let agniActive = false;
+  let agniTimer = 0;
+  let agniOriginX = 0;
+  let agniOriginZ = 0;
+  let ramaDrawAnim = 0;
+  let proofDraw = null;  // held draw value for stills, null in play
+  let damageFlashTimer = 0;
+  let fps = 60;
+  let fpsFrames = 0;
+  let fpsAccum = 0;
+  let fpsWindow = 0, fpsWinFrames = 0, fpsWinTime = 0;
+  const fpsReadoutEl = document.getElementById('fpsReadout');
+  let firstFrameLogged = false;
+
+  const ramaPos = new THREE.Vector3(0, 0, 0);
+  let ramaFacing = 0; // radians, 0 = -Z (north)
+  let ramaWalkPhase = 0;
+  let ramaSpeed01 = 0;   // 0 idle .. 1 full run, drives the stride on the bones
+  let frameParity = 0;   // the cloth solve is spread over two frames across the crowd
+  let ramaIdleTime = 0;
+
+  // Exposed API (nothing else on window)
+  // ---------- hero frame: a fixed tableau, framed like a game still ----------
+  function hero() {
+    if (!api.ready) return false;
+    mode = 'hero';
+    document.body.classList.add('hero-mode');
+    titleScreen.classList.add('hidden');
+    loadingScreen.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+    hudEl.classList.remove('hidden');
+
+    // Rama at the centre: bow arm out, string drawn to the cheek, arrow nocked.
+    ramaPos.x = 0; ramaPos.z = 0;
+    ramaGroup.position.set(0, 0, 0);
+    ramaGroup.rotation.y = 0.15;
+    ramaTorsoGroup.position.y = 0.92;
+    ramaTorsoGroup.rotation.y = -0.45;
+    ramaTorsoGroup.rotation.z = 0.03;
+    ramaLeftLeg.rotation.x = -0.16;
+    ramaRightLeg.rotation.x = 0.20;
+    ramaLeftShin.rotation.x = 0.14;
+    ramaRightShin.rotation.x = -0.08;
+    ramaLeftArm.rotation.order = 'YXZ';
+    ramaLeftArm.rotation.set(1.82, 1.57, 0);
+    ramaElbowL.rotation.set(0.0, 0, 0);
+    ramaRightArm.rotation.order = 'YXZ';
+    ramaRightArm.rotation.set(1.85, 1.57, 0);
+    ramaElbowR.rotation.set(0, 0, 0.95);
+    if (ramaBowSmall) ramaBowSmall.visible = false;
+    if (heroRig) heroRig.visible = true;
+
+    // The horde: a ring around him, so every camera angle has creatures in depth.
+    const spots = [];
+    const NSPOT = 10;
+    for (let i = 0; i < NSPOT; i++) {
+      const a = (i / NSPOT) * Math.PI * 2 + 0.35;
+      const r = 5.6 + (i % 3) * 1.9 + (i % 2) * 0.8;
+      spots.push({
+        x: Math.cos(a) * r,
+        z: Math.sin(a) * r,
+        ry: Math.atan2(-Math.cos(a), -Math.sin(a)),
+        swing: 0.3 + (i % 4) * 0.22
+      });
+    }
+    for (let i = 0; i < enemyPool.length; i++) {
+      const e = enemyPool[i];
+      if (i < spots.length) {
+        const sp = spots[i];
+        e.active = true; e.dying = false; e.deathTimer = 0;
+        e.x = sp.x; e.z = sp.z;
+        e.root.visible = true;
+        e.root.position.set(sp.x, 0, sp.z);
+        e.root.rotation.y = sp.ry;
+        e.root.scale.setScalar(0.93 + (i % 5) * 0.052);
+        e.bodyPivot.rotation.set(0, 0, 0);
+        e.bodyPivot.position.y = 0;
+        if (e.rig) {
+          rakPose(e.rig, {
+            phase: 1.4 + i * 0.7, speed: 0.15, wind: 0.35 + (i % 3) * 0.2,
+            thrust: 0, t: 0.6 + i, seed: i
+          });
+        }
+        setEnemyMaterials(e, false);
+      } else {
+        e.active = false;
+        e.root.visible = false;
+      }
+    }
+    aliveCount = spots.length;
+
+    applyCelLook();
+    useRamaModel();
+    if (backdropMat) { backdropMat.fog = false; backdropMat.needsUpdate = true; }
+    camera.fov = 36;
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    ramaTorch.position.set(-1.4, 3.2, 3.0);
+    return true;
+  }
+
+  // Orbit the fixed tableau: angle in radians, a slow drift and breathing on top.
+  function heroOrbit(angle, t) {
+    if (!api.ready) return false;
+    if (mode !== 'hero') hero();
+    const a = angle;
+    const R = 3.15 + Math.sin(angle * 0.5) * 0.22;
+    const y = 1.28 + Math.sin(angle * 0.5 + 1.1) * 0.10;
+    camera.position.set(Math.sin(a) * R, y, Math.cos(a) * R);
+    camTarget.set(0, 1.02, 0);
+    camera.lookAt(camTarget);
+    ramaTorsoGroup.position.y = 0.92 + Math.sin((t || 0) * 2.2) * 0.010;
+    ramaTorch.position.set(Math.sin(angle) * 2.4, 3.0, Math.cos(angle) * 2.4);
+    scene.traverse((o) => {
+      if (o.userData && o.userData.shaft) {
+        const p = o.getWorldPosition(new THREE.Vector3());
+        o.rotation.y = Math.atan2(camera.position.x - p.x, camera.position.z - p.z);
+      }
+    });
+    return true;
+  }
+
+  // capture mode: cheaper frame for the orbit render (no shadows, half-res bloom)
+  // ---------- cel look: banded shading, ink outlines, painted plates ----------
+  function makeRampTexture() {
+    const data = new Uint8Array([56, 56, 56, 255, 150, 150, 150, 255, 255, 255, 255, 255]);
+    const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
+    tex.minFilter = THREE.NearestFilter;
+    tex.magFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  // Character ramp: five bands with a raised floor, so a back-lit body keeps three
+  // readable tones instead of collapsing into one. Cool in shadow, warm in light.
+  function characterRamp(floor) {
+    const f = floor === undefined ? 0.38 : floor;
+    const bands = [
+      [0.42, 0.40, 0.44], [0.62, 0.56, 0.57], [0.82, 0.74, 0.71],
+      [0.95, 0.88, 0.82], [1.00, 1.00, 1.00]
+    ];
+    const data = new Uint8Array(bands.length * 4);
+    for (let i = 0; i < bands.length; i++) {
+      for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.round(255 * Math.min(1, bands[i][c] * (i === 0 ? f / 0.38 : 1)));
+      data[i * 4 + 3] = 255;
+    }
+    const tex = new THREE.DataTexture(data, bands.length, 1, THREE.RGBAFormat);
+    tex.minFilter = THREE.NearestFilter; tex.magFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false; tex.needsUpdate = true;
+    return tex;
+  }
+
+  // Two-step rim in view space: the figure keeps a lit edge at every angle of the orbit,
+  // which is what stops the back of the character from going to mud. Composes with any
+  // onBeforeCompile the material already has (the cloth wind, for instance).
+  function addCelRim(mat, strength, hex, wrap, wrapHex) {
+    if (!mat || mat.userData.celRim) return mat;
+    mat.userData.celRim = true;
+    const prev = mat.onBeforeCompile;
+    const rimColor = new THREE.Color(hex === undefined ? 0xffb877 : hex);
+    const str = strength === undefined ? 0.55 : strength;
+    const wrapColor = new THREE.Color(wrapHex === undefined ? 0xffd0a0 : wrapHex);
+    const wrapStr = wrap === undefined ? 0.0 : wrap;
+    mat.onBeforeCompile = (sh, rndr) => {
+      if (prev) prev(sh, rndr);
+      sh.uniforms.uRimColor = { value: rimColor };
+      sh.uniforms.uRimStrength = { value: str };
+      sh.uniforms.uWrapColor = { value: wrapColor };
+      sh.uniforms.uWrapStrength = { value: wrapStr };
+      sh.vertexShader = 'varying vec3 vCelV;\nvarying vec3 vCelN;\n' + sh.vertexShader
+        .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvCelN = normalize( transformedNormal );')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvCelV = -mvPosition.xyz;');
+      sh.fragmentShader = 'varying vec3 vCelV;\nvarying vec3 vCelN;\nuniform vec3 uRimColor;\nuniform float uRimStrength;\nuniform vec3 uWrapColor;\nuniform float uWrapStrength;\n' + sh.fragmentShader.replace(
+        '#include <lights_fragment_end>',
+        ['#include <lights_fragment_end>',
+         'float celFres = 1.0 - clamp( dot( normalize( vCelN ), normalize( vCelV ) ), 0.0, 1.0 );',
+         'float celA = step( 0.62, celFres );',
+         'float celB = step( 0.84, celFres );',
+         'reflectedLight.directDiffuse += uRimColor * uRimStrength * ( celA + celB * 0.9 );',
+         // A modelling key locked to the view: thirty degrees off axis, above the eyeline.
+         // The scene key is fixed, so a body turned away from it would otherwise sit in one
+         // flat tone; this keeps a band edge on the form at every angle of the orbit.
+         'vec3 celL = normalize( vec3( -0.42, 0.34, 1.0 ) );',
+         'float celD = dot( normalize( vCelN ), celL );',
+         'float celW = smoothstep( -0.10, 0.10, celD ) * 0.62 + smoothstep( 0.42, 0.58, celD ) * 0.38;',
+         'reflectedLight.directDiffuse += uWrapColor * uWrapStrength * celW;'].join('\n')
+      );
+    };
+    mat.customProgramCacheKey = () => 'celrim' + str + (prev ? 'w' : '');
+    mat.needsUpdate = true;
+    return mat;
+  }
+
+  function celify(root, opts) {
+    opts = opts || {};
+    const ramp = opts.ramp || api._ramp || (api._ramp = makeRampTexture());
+    const cache = new Map();
+    const outlineColor = new THREE.Color(0x120d0b);
+    const toToon = (m) => {
+      if (cache.has(m)) return cache.get(m);
+      const t = new THREE.MeshToonMaterial({
+        color: m.color ? m.color.clone() : new THREE.Color(0x888888),
+        gradientMap: ramp,
+        map: m.map || null,
+        transparent: m.transparent === true,
+        opacity: m.opacity !== undefined ? m.opacity : 1,
+        side: m.side
+      });
+      // triplanar:false, or triplanarMat() would see the copied flag and skip the copy
+      t.userData = Object.assign({}, m.userData || {}, { triplanar: false });
+      if (m.userData && m.userData.tp) {
+        const p = m.userData.tp;
+        triplanarMat(t, p.texA, p.texB, p.splitY, p.scale, p.gain);
+      }
+      cache.set(m, t);
+      return t;
+    };
+    const meshes = [];
+    root.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial) meshes.push(o); });
+    for (const m of meshes) {
+      m.material = toToon(m.material);
+      // An ink hull is a plain Mesh sharing the geometry: on a skinned mesh it does not
+      // follow the bones, so it stays in the bind pose and the arms draw as two black
+      // wings across the character. Skinned parts get the ramp and the rim instead.
+      if (opts.outline !== false && m.geometry && !m.isSkinnedMesh) {
+        const hull = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: outlineColor, side: THREE.BackSide }));
+        hull.scale.setScalar(opts.outlineScale || 1.055);
+        hull.renderOrder = -1;
+        m.add(hull);
+      }
+    }
+    return root;
+  }
+
+  // Rama's skin, in one place. The GLTF lands after applyCelLook() has already run, so the
+  // tone pass has to be callable from both sides and it must survive a celify() rebuild.
+
+  // ---- character textures from the reference sheets -------------------------------
+  // The sheets under art/characters were sitting unused. Each texture below is a patch
+  // cut from the character's own sheet with the studio lighting divided out, so what is
+  // left is the weave, the pores and the plate grain, tinted to that sheet's own colour.
+  const CHAR_TEX = { ramaSkin: null, ramaCloth: null, rakSkin: null, rakArmor: null };
+  function loadCharTextures() {
+    const tl = new THREE.TextureLoader();
+    const one = (url) => new Promise((res) => tl.load(url, (t) => {
+      // the PNGs are sRGB: without this the shader reads #322720 as linear and the
+      // multiply lifts a dark hide to pale cream
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 4;
+      res(t);
+    }, undefined, () => res(null)));
+    return Promise.all([
+      one('../assets/tex/rama-skin.png'), one('../assets/tex/rama-cloth.png'),
+      one('../assets/tex/rak-skin.png'), one('../assets/tex/rak-armor.png')
+    ]).then(([a, b, c, d]) => {
+      CHAR_TEX.ramaSkin = a; CHAR_TEX.ramaCloth = b; CHAR_TEX.rakSkin = c; CHAR_TEX.rakArmor = d;
+      return true;
+    });
+  }
+
+  // Triplanar projection: the skinned meshes have no usable UVs for a painted map, so the
+  // texture is projected from the bind pose along the three axes and blended by the normal.
+  // texB is a second material (Rama's dhoti) taken over below splitY.
+  function triplanarMat(mat, texA, texB, splitY, scale, gain) {
+    if (!mat || !texA || mat.userData.triplanar) return;
+    mat.userData.triplanar = true;
+    mat.userData.tp = { texA, texB, splitY, scale, gain };
+    const prev = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, r) => {
+      if (prev) prev(sh, r);
+      sh.uniforms.uTexA = { value: texA };
+      sh.uniforms.uTexB = { value: texB || texA };
+      sh.uniforms.uScale = { value: scale };
+      sh.uniforms.uSplit = { value: splitY === null ? -999 : splitY };
+      sh.uniforms.uGain = { value: gain || 1.0 };
+      sh.vertexShader = 'varying vec3 vTP;\nvarying vec3 vTPN;\n' + sh.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vTP = position;')
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vTPN = normal;');
+      sh.fragmentShader = 'uniform sampler2D uTexA;\nuniform sampler2D uTexB;\nuniform float uScale;\nuniform float uSplit;\nuniform float uGain;\nvarying vec3 vTP;\nvarying vec3 vTPN;\n' + sh.fragmentShader.replace(
+        '#include <map_fragment>',
+        ['#include <map_fragment>',
+         'vec3 tpw = abs(vTPN); tpw = pow(tpw, vec3(4.0)); tpw /= max(tpw.x + tpw.y + tpw.z, 0.0001);',
+         'vec3 tpc = texture2D(uTexA, vTP.yz * uScale).rgb * tpw.x',
+         '         + texture2D(uTexA, vTP.xz * uScale).rgb * tpw.y',
+         '         + texture2D(uTexA, vTP.xy * uScale).rgb * tpw.z;',
+         'if (uSplit > -900.0) {',
+         '  float s2 = uScale * 2.4;',
+         '  vec3 tpb = texture2D(uTexB, vTP.yz * s2).rgb * tpw.x',
+         '           + texture2D(uTexB, vTP.xz * s2).rgb * tpw.y',
+         '           + texture2D(uTexB, vTP.xy * s2).rgb * tpw.z;',
+         '  tpc = mix(tpc, tpb, smoothstep(uSplit + 0.10, uSplit - 0.10, vTP.y));',
+         '}',
+         'diffuseColor.rgb *= tpc * uGain;'].join('\n')
+      );
+    };
+    mat.needsUpdate = true;
+  }
+
+  function ramaSkinTone() {
+    if (!ramaModel || !ramaModel.userData.skinMeshes) return;
+    const ramp = characterRamp();
+    for (const o of ramaModel.userData.skinMeshes) {
+      const m = o.material;
+      if (!m || !m.isMeshToonMaterial) continue;
+      // One path for his colour: this albedo, whatever else happens to the material. The
+      // sheet map modulates it with pores and muscle; nothing else sets his tint.
+      if (!m.userData.ramaTone) {
+        m.color.setRGB(0.60, 0.50, 0.44);
+        m.userData.ramaTone = true;
+      }
+      m.gradientMap = ramp;
+      if (CHAR_TEX.ramaSkin) {
+        // the sheet's own skin and dhoti weave, projected from the bind pose
+        if (!m.userData.ramaTex) {
+          triplanarMat(m, CHAR_TEX.ramaSkin, CHAR_TEX.ramaCloth, 0.98, 9.0, 1.05);
+          m.userData.ramaTex = true;
+        }
+      }
+      m.needsUpdate = true;
+      if (!m.userData.ramaRim) { addCelRim(m, 0.07, 0xffd9a0, 0.16, 0xffcf9a); m.userData.ramaRim = true; }
+    }
+  }
+
+  function applyCelLook() {
+    if (!scene.background || !scene.background.isTexture) {
+      const skyC = document.createElement('canvas'); skyC.width = 8; skyC.height = 128;
+      const sg = skyC.getContext('2d');
+      const grad = sg.createLinearGradient(0, 0, 0, 128);
+      grad.addColorStop(0, '#4a7378');
+      grad.addColorStop(0.55, '#2f4a4c');
+      grad.addColorStop(1, '#1b2a29');
+      sg.fillStyle = grad; sg.fillRect(0, 0, 8, 128);
+      const skyTex = new THREE.CanvasTexture(skyC);
+      skyTex.colorSpace = THREE.SRGBColorSpace;
+      scene.background = skyTex;
+    }
+    if (backdropMat && backdropMat.color) { backdropMat.color.setRGB(1.9, 1.9, 1.9); }
+    scene.add(new THREE.AmbientLight(0xffc98a, 0.75));
+    if (ramaGroup) celify(ramaGroup, { outlineScale: 1.075 });
+    // celify() rebuilds Rama's materials from the source body map, and that map is what
+    // carries the face and the muscle form. Forcing one skin hex over it is what turned the
+    // figure into a flat orange mass, so the pass below adds only the raised-floor ramp and
+    // the modelling rim, and leaves the source colour alone. Running it here, after the
+    // rebuild, also makes the result independent of whether the GLTF landed first.
+    ramaSkinTone();
+    if (ramaBowSmall) ramaBowSmall.visible = false;
+    if (heroRig) {
+      heroRig.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial) {
+        o.material = new THREE.MeshToonMaterial({ color: o.material.color.clone(), gradientMap: api._ramp || makeRampTexture() });
+      } });
+      heroRig.traverse((o) => { if (o.isMesh && o.geometry && o.parent && !o.userData.isHull) {
+        const hull = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({ color: 0x120d0b, side: THREE.BackSide }));
+        hull.scale.setScalar(1.09); hull.userData.isHull = true;
+        o.add(hull);
+      } });
+    }
+    // Rakshasas: every limb used to carry its own ink hull, which drew a line at every
+    // joint and made them read as stacked parts. They get form from a rim and a modelling
+    // band instead, so the silhouette is one creature.
+    for (const e of (enemyPool || [])) {
+      if (!e || !e.root) continue;
+      celify(e.root, { outline: false, ramp: characterRamp() });
+      // No rim on them: the cool rim plus the raised-floor ramp is what washed their
+      // hide and iron out to cream. Their form comes from the map and the ramp alone.
+    }
+    // painted plates instead of a modelled forest: drop the instanced trees, keep the ground
+    scene.traverse((o) => { if (o.isInstancedMesh) o.visible = true; });
+  }
+
+  function captureMode() {
+    renderer.shadowMap.enabled = false;
+    scene.traverse(o => { if (o.isMesh) o.castShadow = false; });
+    if (bloomPass) bloomPass.setSize(window.innerWidth * 0.5, window.innerHeight * 0.5);
+    renderer.setPixelRatio(1);
+  }
+
+  function renderOnce(angle, t) {
+    heroOrbit(angle, t);
+    drawPhase = Math.min(1, Math.max(0, (t % 3.2) / 1.4));
+    heroClock = t;
+    if (ramaModel) poseArcher(drawPhase);
+    if (gradeShader) gradeShader.uniforms.uTime.value = t || 0;
+    if (composer) composer.render(); else renderer.render(scene, camera);
+    return true;
+  }
+
+
+  // ---------------------------------------------------------------
+  // Procedural audio: wind bed, leaf rustle, bow creak, release, breath.
+  // No audio assets, everything synthesised in WebAudio.
+  // ---------------------------------------------------------------
+  const AUD = { ctx: null, started: false, prevCyc: -1 };
+  function audioStart() {
+    if (AUD.started) return true;
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return false;
+    const ctx = new C();
+    AUD.ctx = ctx;
+    AUD.started = true;
+    const master = ctx.createGain();
+    master.gain.value = 0.0001;
+    master.connect(ctx.destination);
+    master.gain.exponentialRampToValueAtTime(0.85, ctx.currentTime + 2.0);
+    AUD.master = master;
+
+    const noiseBuf = (secs, brown) => {
+      const n = Math.floor(ctx.sampleRate * secs);
+      const b = ctx.createBuffer(1, n, ctx.sampleRate);
+      const d = b.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < n; i++) {
+        const w = Math.random() * 2 - 1;
+        if (brown) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.4; }
+        else d[i] = w * 0.55;
+      }
+      return b;
+    };
+
+    // wind: brown noise, low-passed, slow gust LFO
+    const wind = ctx.createBufferSource();
+    wind.buffer = noiseBuf(6, true); wind.loop = true;
+    const wlp = ctx.createBiquadFilter(); wlp.type = 'lowpass'; wlp.frequency.value = 470; wlp.Q.value = 0.6;
+    const wg = ctx.createGain(); wg.gain.value = 0.15;
+    wind.connect(wlp); wlp.connect(wg); wg.connect(master); wind.start();
+    const gust = ctx.createOscillator(); gust.frequency.value = 0.06;
+    const gustG = ctx.createGain(); gustG.gain.value = 0.09;
+    gust.connect(gustG); gustG.connect(wg.gain); gust.start();
+    AUD.windGain = wg;
+
+    // leaves: bright noise band, shimmering with its own LFO
+    const leaves = ctx.createBufferSource();
+    leaves.buffer = noiseBuf(4, false); leaves.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2700; bp.Q.value = 0.7;
+    const lg = ctx.createGain(); lg.gain.value = 0.045;
+    AUD.rustleGain = lg;
+    leaves.connect(bp); bp.connect(lg); lg.connect(master); leaves.start();
+    const shim = ctx.createOscillator(); shim.frequency.value = 0.21;
+    const shimG = ctx.createGain(); shimG.gain.value = 0.032;
+    shim.connect(shimG); shimG.connect(lg.gain); shim.start();
+
+    // breath: very low noise, pulsing slowly
+    const breath = ctx.createBufferSource();
+    breath.buffer = noiseBuf(5, true); breath.loop = true;
+    const blp = ctx.createBiquadFilter(); blp.type = 'lowpass'; blp.frequency.value = 240;
+    const bg = ctx.createGain(); bg.gain.value = 0.02;
+    breath.connect(blp); blp.connect(bg); bg.connect(master); breath.start();
+    const br = ctx.createOscillator(); br.frequency.value = 0.26;
+    const brG = ctx.createGain(); brG.gain.value = 0.017;
+    br.connect(brG); brG.connect(bg.gain); br.start();
+
+    // bow creak: a strained sawtooth that rises with the draw
+    const creak = ctx.createOscillator(); creak.type = 'sawtooth'; creak.frequency.value = 74;
+    const creakBp = ctx.createBiquadFilter(); creakBp.type = 'bandpass'; creakBp.frequency.value = 520; creakBp.Q.value = 3.0;
+    const creakG = ctx.createGain(); creakG.gain.value = 0.0001;
+    creak.connect(creakBp); creakBp.connect(creakG); creakG.connect(master); creak.start();
+    AUD.creak = creak; AUD.creakGain = creakG; AUD.creakBp = creakBp;
+
+    AUD.releaseBuf = noiseBuf(0.35, false);
+    AUD.stepBuf = noiseBuf(0.22, false);
+    AUD.flightBuf = noiseBuf(0.80, false);
+    // Rama's voice line: dropped in as assets/audio/rama.wav, played on the release.
+    // Missing file is fine, the rest of the bed plays without it.
+    fetch('../assets/audio/rama.wav')
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((buf) => (buf ? ctx.decodeAudioData(buf) : null))
+      .then((decoded) => { if (decoded) { AUD.voiceBuf = decoded; } })
+      .catch(() => {});
+    return true;
+  }
+
+  function audioRelease() {
+    if (!AUD.started || !AUD.ctx) return;
+    const t = AUD.ctx.currentTime;
+    const src = AUD.ctx.createBufferSource();
+    src.buffer = AUD.releaseBuf;
+    const hp = AUD.ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 1900; hp.Q.value = 0.9;
+    const g = AUD.ctx.createGain();
+    g.gain.setValueAtTime(0.5, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    src.connect(hp); hp.connect(g); g.connect(AUD.master);
+    src.start(t); src.stop(t + 0.2);
+    const thump = AUD.ctx.createOscillator(); thump.type = 'sine';
+    thump.frequency.setValueAtTime(96, t);
+    thump.frequency.exponentialRampToValueAtTime(46, t + 0.16);
+    const tg = AUD.ctx.createGain();
+    tg.gain.setValueAtTime(0.32, t);
+    tg.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    thump.connect(tg); tg.connect(AUD.master);
+    thump.start(t); thump.stop(t + 0.24);
+    AUD.releaseCount = (AUD.releaseCount || 0) + 1;
+    // the line is 3.6 s and the shots come faster than that, so it speaks on every third shot
+    if (AUD.voiceBuf && AUD.releaseCount % 3 === 1) {
+      const vs = AUD.ctx.createBufferSource();
+      vs.buffer = AUD.voiceBuf;
+      const vg = AUD.ctx.createGain();
+      vg.gain.value = 0.95;
+      vs.connect(vg); vg.connect(AUD.master);
+      vs.start(t + 0.06);
+    }
+  }
+
+  // a boot on damp leaf litter: short band-passed noise with a soft body under it
+  function audioStep() {
+    if (!AUD.started || !AUD.ctx || !AUD.stepBuf) return;
+    const t = AUD.ctx.currentTime;
+    const src = AUD.ctx.createBufferSource();
+    src.buffer = AUD.stepBuf;
+    src.playbackRate.value = 0.85 + Math.random() * 0.3;
+    const bp = AUD.ctx.createBiquadFilter(); bp.type = 'bandpass';
+    bp.frequency.value = 620 + Math.random() * 260; bp.Q.value = 0.8;
+    const g = AUD.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.055, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    src.connect(bp); bp.connect(g); g.connect(AUD.master);
+    src.start(t); src.stop(t + 0.2);
+  }
+
+  // the arrow going away: noise with the filter closing as it recedes
+  function audioFlight() {
+    if (!AUD.started || !AUD.ctx || !AUD.flightBuf) return;
+    const t = AUD.ctx.currentTime;
+    const src = AUD.ctx.createBufferSource();
+    src.buffer = AUD.flightBuf;
+    const lp = AUD.ctx.createBiquadFilter(); lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2600, t);
+    lp.frequency.exponentialRampToValueAtTime(420, t + 0.6);
+    const g = AUD.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.085, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.62);
+    src.connect(lp); lp.connect(g); g.connect(AUD.master);
+    src.start(t); src.stop(t + 0.65);
+  }
+
+  function audioUpdate(cyc, d) {
+    if (!AUD.started || !AUD.ctx) return;
+    const t = AUD.ctx.currentTime;
+    // creak swells with the draw and cuts out at release
+    const drawn = Math.min(1, Math.max(0, d));
+    const pre = cyc < 1.85 ? drawn : 0;
+    AUD.creakGain.gain.setTargetAtTime(0.0001 + 0.035 * pre * pre, t, 0.06);
+    AUD.creak.frequency.setTargetAtTime(72 + 26 * pre, t, 0.1);
+    AUD.creakBp.frequency.setTargetAtTime(480 + 320 * pre, t, 0.1);
+    // release: string snap + a low thump, fired once per cycle
+    if (AUD.prevCyc >= 0 && AUD.prevCyc < 1.85 && cyc >= 1.85) {
+      audioRelease();
+    }
+    AUD.prevCyc = cyc;
+  }
+
+  const api = {
+    ready: false,
+    // inspection hooks for the living-forest pass
+    windGust: 0,
+    dustCount() { return dustPool ? dustPool.filter((d) => d.visible).length : -1; },
+    frameMs() { return +(1000 / (fps || 1)).toFixed(1); },
+    draws() { return api.draws_ || -1; },
+    tris() { return api.tris_ || -1; },
+    start() {
+      if (!api.ready) return;
+      if (mode === 'title' || mode === 'gameover') {
+        beginPlay();
+      }
+    },
+    hero,
+    heroOrbit,
+    renderOnce,
+    // Park the camera anywhere and render one frame: inspection and close-up stills.
+    cam(px, py, pz, tx, ty, tz, fov) {
+      if (!api.ready) return false;
+      camera.position.set(px, py, pz);
+      camTarget.set(tx, ty, tz);
+      if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      camera.lookAt(camTarget);
+      if (composer) composer.render(); else renderer.render(scene, camera);
+      return true;
+    },
+    audio: audioStart,
+    modelReady: () => !!(ramaModel && ramaModel.visible),
+    captureMode,
+    applyCelLook,
+    // inspection only: which way the dressed archer and his bow actually point
+    ramaProbe() {
+      if (!ramaModel) return null;
+      const parts = [];
+      ramaModel.traverse((o) => {
+        if (!o.isMesh) return;
+        const nm = String(o.name || '');
+        if (!/arrow|bow|string|quiver/i.test(nm)) return;
+        const e = o.matrixWorld.elements;
+        parts.push({ n: nm, p: [+e[12].toFixed(2), +e[13].toFixed(2), +e[14].toFixed(2)], z: [+e[8].toFixed(2), +e[10].toFixed(2)] });
+      });
+      return { yaw: Number(ramaModel.rotation.y.toFixed(2)), aim: [Number(aimDirX().toFixed(2)), Number(aimDirZ().toFixed(2))], parts: parts.slice(0, 8) };
+    },
+    // inspection only: is the flying arrow's own nose pointing where it travels?
+    arrowProbe() {
+      const a = arrowPool.find((x) => x.active);
+      if (!a) return null;
+      const v = a.mesh.getWorldDirection(new THREE.Vector3());
+      const vl = Math.hypot(a.vx, a.vz) || 1;
+      return { fwdX: Number(v.x.toFixed(2)), fwdZ: Number(v.z.toFixed(2)), dirX: Number((a.vx / vl).toFixed(2)), dirZ: Number((a.vz / vl).toFixed(2)), headLeads: (v.x * a.vx + v.z * a.vz) > 0 };
+    },
+    state() {
+      return {
+        mode,
+        kills,
+        hp,
+        enemies: aliveCount,
+        wave,
+        fps: Math.round(fps),
+        ramaX: Number(ramaPos.x.toFixed(3)),
+        ramaZ: Number(ramaPos.z.toFixed(3)),
+        astraReady: astraCooldown <= 0,
+        audio: AUD.started,
+        voice: !!AUD.voiceBuf,
+        releases: AUD.releaseCount || 0,
+        camYaw: Number(camYaw.toFixed(3)),
+        arrow: (() => {
+          const a = arrowPool.find((x) => x.active);
+          return a ? { x: Number(a.x.toFixed(2)), z: Number(a.z.toFixed(2)), vx: Number(a.vx.toFixed(2)), vz: Number(a.vz.toFixed(2)) } : null;
+        })(),
+        aiming: aimHeld,
+        locked: pointerLocked
+      };
+    }
+  };
+  window.__j3d = api;
+
+  // Deterministic stepping for stills and clips: the same update loop the game runs, driven
+  // by hand at a fixed dt, so a frame can be captured at an exact phase of a stride or a draw.
+  api.proof = {
+    begin() { if (mode !== 'playing') beginPlay(); return mode; },
+    keys(obj) { for (const k in obj) keys[k] = obj[k]; },
+    draw(on) { aimHeld = !!on; if (on) ramaDrawAnim = Math.max(ramaDrawAnim, 0.30); },
+    holdDraw(v) { proofDraw = v === undefined ? 1 : v; if (proofDraw !== null) aimHeld = true; return proofDraw; },
+    face(yaw) { camYaw = yaw; },
+    step(dt, n) {
+      const d = dt || 1 / 60;
+      for (let i = 0; i < (n || 1); i++) updatePlaying(d);
+      if (composer) composer.render(); else renderer.render(scene, camera);
+      return api.state();
+    },
+    // park one rakshasa in front of Rama, in a chosen state, for a portrait of the animation
+    poseRak(kind) {
+      const e = enemyPool[0];
+      if (!e) return null;
+      const fx = aimDirX(), fz = aimDirZ();
+      e.active = true; e.dying = false; e.deathTimer = 0;
+      e.x = ramaPos.x + fx * 2.1; e.z = ramaPos.z + fz * 2.1;
+      e.root.visible = true;
+      e.root.position.set(e.x, 0, e.z);
+      e.root.rotation.y = Math.atan2(-(ramaPos.x - e.x), -(ramaPos.z - e.z));
+      e.wind01 = kind === 'wind' ? 1 : 0;
+      e.thrust01 = kind === 'thrust' ? 0.5 : 0;
+      e.speed01 = kind === 'walk' ? 1 : 0;
+      e.walkPhase = kind === 'walk' ? 2.2 : 0;
+      if (e.rig) rakPose(e.rig, { phase: e.walkPhase, speed: e.speed01, wind: e.wind01, thrust: e.thrust01, t: 1.2, seed: 0 });
+      if (e.kilt) kiltPush(e.kilt);
+      return { x: e.x, z: e.z };
+    },
+    clear() { for (const e of enemyPool) { e.active = false; e.dying = false; e.root.visible = false; } aliveCount = 0; return true; },
+    // park the camera beside him for a stride check
+    side(dist, h) {
+      const d = dist || 3.4;
+      const rx = -aimDirZ(), rz = aimDirX();
+      camera.position.set(ramaPos.x + rx * d, h === undefined ? 1.0 : h, ramaPos.z + rz * d);
+      camTarget.set(ramaPos.x, 1.0, ramaPos.z);
+      camera.lookAt(camTarget);
+      camera.fov = 40; camera.updateProjectionMatrix();
+      if (composer) composer.render(); else renderer.render(scene, camera);
+      return true;
+    },
+    dbg() {
+      const out = {};
+      if (ramaRig) {
+        const H = ramaRig.b.LeftHand, R = ramaRig.b.RightHand;
+        const wp = (b) => { if (!b) return null; b.updateWorldMatrix(true, false); const v = new THREE.Vector3().setFromMatrixPosition(b.matrixWorld); return [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]; };
+        out.handL = wp(H); out.handR = wp(R);
+        out.head = wp(ramaRig.b.Head);
+        out.hip = wp(ramaRig.b.Hips);
+        out.holderPos = [+ramaModel.position.x.toFixed(2), +ramaModel.position.y.toFixed(2), +ramaModel.position.z.toFixed(2)];
+        out.holderScale = +ramaModel.scale.x.toFixed(3);
+        if (heroRig) { const v = new THREE.Vector3().setFromMatrixPosition(heroRig.matrixWorld); out.bow = [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]; out.bowLocal = [+heroRig.position.x.toFixed(2), +heroRig.position.y.toFixed(2), +heroRig.position.z.toFixed(2)]; }
+        const m = ramaRig.skinned[0] && ramaRig.skinned[0].material;
+        if (m) out.mat = { type: m.type, color: m.color ? m.color.getHexString() : null, map: !!m.map, mapImg: m.map && m.map.image ? (m.map.image.width + 'x' + m.map.image.height) : null, grad: !!m.gradientMap, opacity: m.opacity };
+      }
+      return out;
+    },
+    front(dist, h, fov, flip) {
+      const d = dist || 3.0;
+      const sgn = flip ? -1 : 1;
+      const fx = aimDirX() * sgn, fz = aimDirZ() * sgn;
+      camera.position.set(ramaPos.x + fx * d, h === undefined ? 1.05 : h, ramaPos.z + fz * d);
+      camTarget.set(ramaPos.x, 1.0, ramaPos.z);
+      camera.lookAt(camTarget);
+      camera.fov = fov || 38; camera.updateProjectionMatrix();
+      if (composer) composer.render(); else renderer.render(scene, camera);
+      return { cam: [+camera.position.x.toFixed(2), +camera.position.y.toFixed(2), +camera.position.z.toFixed(2)], rama: [+ramaPos.x.toFixed(2), +ramaPos.z.toFixed(2)] };
+    },
+    // diagnostics for the rigged mesh
+    meshes() {
+      if (!ramaRig) return [];
+      return ramaRig.skinned.map((m, i) => ({ i, name: m.name || '', verts: m.geometry.attributes.position.count, tris: m.geometry.index ? m.geometry.index.count / 3 : 0, mat: m.material && m.material.type, map: !!(m.material && m.material.map), vis: m.visible }));
+    },
+    solo(i) { if (ramaRig) ramaRig.skinned.forEach((m, j) => { m.visible = i < 0 || j === i; }); return true; },
+    // raycast a grid of screen points onto Rama and report the bind-space box they cover,
+    // so a part seen in a render can be located in the mesh
+    pickGrid(x0, y0, x1, y1, cols, rows) {
+      if (!ramaRig) return null;
+      const mesh = ramaRig.skinned[0];
+      const rc = new THREE.Raycaster();
+      const ndc = new THREE.Vector2();
+      const pts = [];
+      let hits = 0;
+      for (let cy = 0; cy < rows; cy++) {
+        for (let cx = 0; cx < cols; cx++) {
+          const px = x0 + (x1 - x0) * (cx / (cols - 1));
+          const py = y0 + (y1 - y0) * (cy / (rows - 1));
+          ndc.set(px * 2 - 1, -(py * 2 - 1));
+          rc.setFromCamera(ndc, camera);
+          const hit = rc.intersectObject(mesh, false)[0];
+          if (!hit) continue;
+          hits++;
+          const pos = mesh.geometry.attributes.position;
+          const idx = mesh.geometry.index;
+          const base = hit.faceIndex * 3;
+          for (let k = 0; k < 3; k++) {
+            const vi = idx ? idx.getX(base + k) : base + k;
+            pts.push([+pos.getX(vi).toFixed(3), +pos.getY(vi).toFixed(3), +pos.getZ(vi).toFixed(3)]);
+          }
+        }
+      }
+      if (!pts.length) return { hits, count: 0 };
+      const mn = [9, 9, 9], mx = [-9, -9, -9];
+      for (const p of pts) for (let a = 0; a < 3; a++) { if (p[a] < mn[a]) mn[a] = p[a]; if (p[a] > mx[a]) mx[a] = p[a]; }
+      return { hits, count: pts.length, min: mn, max: mx, sample: pts.slice(0, 12) };
+    },
+    // paint each vertex by how far it sits from the body's own vertical axis, brighter the
+    // higher it is: red is outside the silhouette, blue is on the core
+    bandColors() {
+      if (!ramaRig) return null;
+      const m = ramaRig.skinned[0];
+      const geo = m.geometry;
+      const pos = geo.attributes.position;
+      const n = pos.count;
+      geo.computeBoundingBox();
+      const bb = geo.boundingBox;
+      const hx = (bb.min.x + bb.max.x) / 2, hz = (bb.min.z + bb.max.z) / 2;
+      const y0 = bb.min.y, y1 = bb.max.y;
+      const col = new Float32Array(n * 3);
+      const bands = [[0.06, [0.15, 0.25, 1]], [0.09, [0.1, 0.9, 0.25]], [0.12, [1, 0.9, 0.15]], [0.16, [1, 0.5, 0.1]], [99, [1, 0.1, 0.1]]];
+      for (let i = 0; i < n; i++) {
+        const r = Math.hypot(pos.getX(i) - hx, pos.getZ(i) - hz);
+        let c = bands[bands.length - 1][1];
+        for (const [lim, cc] of bands) { if (r < lim) { c = cc; break; } }
+        const b = 0.35 + 0.65 * ((pos.getY(i) - y0) / (y1 - y0));
+        col[i*3] = c[0]*b; col[i*3+1] = c[1]*b; col[i*3+2] = c[2]*b;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      m.material = new THREE.MeshBasicMaterial({ vertexColors: true });
+      composer = null;
+      return { bands: bands.map(([lim, c]) => lim + ' ' + c.join(',')), hx, hz, y0, y1 };
+    },
+    // paint the mesh by the bone that owns each vertex, to identify a stray part
+    boneColors() {
+      if (!ramaRig) return null;
+      const m = ramaRig.skinned[0];
+      const geo = m.geometry;
+      const J = geo.attributes.skinIndex, W = geo.attributes.skinWeight;
+      const sk = m.skeleton;
+      const n = geo.attributes.position.count;
+      const col = new Float32Array(n * 3);
+      const pal = [[1,0.2,0.2],[0.2,1,0.3],[0.25,0.45,1],[1,0.9,0.2],[1,0.35,0.9],[0.2,1,1],[1,0.6,0.15],[0.7,0.7,0.7]];
+      for (let i = 0; i < n; i++) {
+        let dom = 0, dw = -1;
+        for (let k = 0; k < 4; k++) { const w = W.getComponent(i, k); if (w > dw) { dw = w; dom = J.getComponent(i, k); } }
+        const c = pal[dom % pal.length];
+        col[i*3] = c[0]; col[i*3+1] = c[1]; col[i*3+2] = c[2];
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      m.material = new THREE.MeshBasicMaterial({ vertexColors: true });
+      api._bonePalette = sk.bones.map((b, i) => i + ' ' + b.name + ' ' + pal[i % pal.length].join(','));
+      return api._bonePalette;
+    },
+    bowOff(on) { if (heroRig) { if (on && heroRig.parent) heroRig.parent.remove(heroRig); else heroRig.visible = !on; } return !!(heroRig && heroRig.parent); },
+    old(on) { if (ramaGroup) ramaGroup.visible = !on; return { old: ramaGroup ? ramaGroup.visible : null, rig: ramaModel ? ramaModel.visible : null }; },
+    scan() {
+      const out = [];
+      scene.traverse((o) => {
+        if (!o.isSkinnedMesh) return;
+        const v = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
+        out.push({ n: o.name, isMain: ramaRig ? o === ramaRig.skinned[0] : false, vis: o.visible, mat: o.material && o.material.type, col: o.material && o.material.color ? o.material.color.getHexString() : null, pos: [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)], parent: o.parent ? o.parent.name || o.parent.type : '' });
+      });
+      return out;
+    },
+    vis() { return { old: ramaGroup ? ramaGroup.visible : null, rig: ramaModel ? ramaModel.visible : null }; },
+    flat(on) {
+      if (!ramaRig) return null;
+      for (const m of ramaRig.skinned) {
+        if (on) { if (!m.userData._om) m.userData._om = m.material; m.material = new THREE.MeshBasicMaterial({ color: 0xc8c8c8 }); }
+        else if (m.userData._om) { m.material = m.userData._om; m.userData._om = null; }
+      }
+      return true;
+    },
+    freeze(on) { api.proof.frozen = on === undefined ? true : !!on; return api.proof.frozen; },
+    clean(on) {
+      const hide = on === undefined ? true : !!on;
+      for (const el of [hudEl, controlsHintEl, waveBannerEl, agniBtn, document.getElementById('stickBase'), document.getElementById('stickKnob')]) {
+        if (el) el.style.display = hide ? 'none' : '';
+      }
+      return true;
+    },
+    // look at one rakshasa from the side, framed on him
+    rakView(kind, dist) {
+      const e = enemyPool[0];
+      if (!e) return null;
+      const d = dist || 4.2;
+      const rx = -aimDirZ(), rz = aimDirX();
+      camera.position.set(e.x + rx * d, 1.55, e.z + rz * d);
+      camTarget.set(e.x, 1.15, e.z);
+      camera.lookAt(camTarget);
+      camera.fov = 34; camera.updateProjectionMatrix();
+      if (composer) composer.render(); else renderer.render(scene, camera);
+      return { kind, wind: e.wind01, thrust: +e.thrust01.toFixed(2) };
+    },
+    info() {
+      const r = renderer.info.render;
+      return { fps: Math.round(fps), fpsWindow: +fpsWindow.toFixed(1), tris: r.triangles, calls: r.calls, rama: ramaRig ? ramaRig.skinned.length : 0, cloth: api._clothVerts };
+    }
+  };
+  api.debugRak = () => {
+    const e = enemyPool && enemyPool[0];
+    if (!e) return 'no pool';
+    const out = [];
+    e.root.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const m = o.material;
+      out.push([o.name || o.geometry.type, m.type, m.color ? m.color.getHexString() : '-', !!(m.userData && m.userData.tp), !!m.map]);
+    });
+    return JSON.stringify({ tex: !!CHAR_TEX.rakSkin, armorTex: !!CHAR_TEX.rakArmor, mats: out.slice(0, 8) });
+  };
+  // audio needs one gesture from the browser before it may start
+  const audioGesture = () => { audioStart(); window.removeEventListener('pointerdown', audioGesture); window.removeEventListener('keydown', audioGesture); };
+  window.addEventListener('pointerdown', audioGesture);
+  window.addEventListener('keydown', audioGesture);
+
+  // Seeded PRNG (mulberry32)
+  function createRng(seed) {
+    let s = seed >>> 0;
+    return function () {
+      s = (s + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Roman numeral formatter
+  function toRoman(num) {
+    const vals = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
+    const syms = ['M', 'CM', 'D', 'CD', 'C', 'XC', 'L', 'XL', 'X', 'IX', 'V', 'IV', 'I'];
+    let n = Math.max(1, num | 0);
+    let out = '';
+    for (let i = 0; i < vals.length; i++) {
+      while (n >= vals[i]) {
+        out += syms[i];
+        n -= vals[i];
+      }
+    }
+    return out;
+  }
+
+  // Helper: merge multiple non-indexed or indexed BufferGeometries into one
+  function mergeGeometries(geos) {
+    const nonIndexed = geos.map((g) => (g.index ? g.toNonIndexed() : g));
+    let totalVerts = 0;
+    for (let i = 0; i < nonIndexed.length; i++) {
+      totalVerts += nonIndexed[i].attributes.position.count;
+    }
+    const pos = new Float32Array(totalVerts * 3);
+    const norm = new Float32Array(totalVerts * 3);
+    let offset = 0;
+    for (let i = 0; i < nonIndexed.length; i++) {
+      const g = nonIndexed[i];
+      const p = g.attributes.position.array;
+      const n = g.attributes.normal.array;
+      pos.set(p, offset * 3);
+      norm.set(n, offset * 3);
+      offset += g.attributes.position.count;
+      g.dispose();
+    }
+    const merged = new THREE.BufferGeometry();
+    merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    merged.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+    return merged;
+  }
+
+  // Helper: parse hex string to [r, g, b] 0..255
+  function hexToRgb(hex) {
+    const v = parseInt(hex.slice(1), 16);
+    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  }
+
+  // Ground seamless 512x512 procedural texture
+  function createGroundTexture() {
+    const size = 1024;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(size, size);
+    const data = img.data;
+
+    const dirt = hexToRgb(PAL.dirt);
+    const ash = hexToRgb(PAL.ash);
+    const ember = hexToRgb(PAL.embers);
+
+    function hash2(ix, iy, period, seed) {
+      const x = ((ix % period) + period) % period;
+      const y = ((iy % period) + period) % period;
+      let n = Math.imul(x * 374761393 + y * 668265263 + seed * 1442695041, 1274126177);
+      n = (n ^ (n >>> 13)) >>> 0;
+      return (n & 0xffff) / 65535;
+    }
+
+    function periodicNoise(px, py, period, seed) {
+      const fx = (px / size) * period;
+      const fy = (py / size) * period;
+      const x0 = Math.floor(fx);
+      const y0 = Math.floor(fy);
+      const tx = fx - x0;
+      const ty = fy - y0;
+      const ux = tx * tx * (3 - 2 * tx);
+      const uy = ty * ty * (3 - 2 * ty);
+      const a = hash2(x0, y0, period, seed);
+      const b = hash2(x0 + 1, y0, period, seed);
+      const d = hash2(x0, y0 + 1, period, seed);
+      const e = hash2(x0 + 1, y0 + 1, period, seed);
+      return (a * (1 - ux) + b * ux) * (1 - uy) + (d * (1 - ux) + e * ux) * uy;
+    }
+
+    const rng = createRng(4049);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const n1 = periodicNoise(x, y, 6, 11);
+        const n2 = periodicNoise(x, y, 16, 23);
+        const n3 = periodicNoise(x, y, 48, 37);
+        const blend = Math.min(1, Math.max(0, n1 * 0.52 + n2 * 0.32 + n3 * 0.16));
+        const grit = (rng() - 0.5) * 26;
+        const patch = (periodicNoise(x, y, 3, 71) - 0.5) * 40;
+        const idx = (y * size + x) * 4;
+        data[idx] = Math.min(255, Math.max(0, dirt[0] * (1 - blend) + ash[0] * blend + grit + patch));
+        data[idx + 1] = Math.min(255, Math.max(0, dirt[1] * (1 - blend) + ash[1] * blend + grit + patch));
+        data[idx + 2] = Math.min(255, Math.max(0, dirt[2] * (1 - blend) + ash[2] * blend + grit + patch));
+        data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+
+    // Subtle ember specks & soot
+    for (let i = 0; i < 65; i++) {
+      const ex = rng() * size;
+      const ey = rng() * size;
+      const rad = 0.8 + rng() * 1.9;
+      ctx.fillStyle = `rgba(${ember[0]},${ember[1]},${ember[2]},${0.35 + rng() * 0.45})`;
+      ctx.beginPath();
+      ctx.arc(ex, ey, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(70, 70);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // Soft fake shadow blob texture
+  function createShadowTexture() {
+    const size = 64;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+    g.addColorStop(0, 'rgba(6, 7, 5, 0.72)');
+    g.addColorStop(0.55, 'rgba(6, 7, 5, 0.36)');
+    g.addColorStop(1, 'rgba(6, 7, 5, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    return new THREE.CanvasTexture(c);
+  }
+
+  // Fallback procedural forest texture if image fails in offline/isolated test
+  function createFallbackForestTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#0b100b');
+    grad.addColorStop(0.6, '#131a12');
+    grad.addColorStop(1, '#0d120c');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = '#090d08';
+    for (let i = 0; i < 42; i++) {
+      const tx = (i / 42) * 512;
+      const tw = 6 + (i % 4) * 3;
+      ctx.fillRect(tx, 30 + (i % 5) * 14, tw, 226);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // Main Three.js setup inside try/catch
+  let renderer, scene, camera, agniLight, ramaTorch;
+  let backdropMat;
+  let composer = null, bloomPass = null, gradeShader = null;
+  let groundTexRef = null;
+  let ramaGroup, ramaTorsoGroup, ramaLeftLeg, ramaLeftShin, ramaRightLeg, ramaRightShin, ramaLeftArm, ramaRightArm, ramaShadow;
+  let ramaElbowL, ramaElbowR, ramaBowSmall, heroRig = null;
+  let ramaModel = null, ramaBones = null;
+  // rigged characters: ramaRig drives Rama, rakTemplate is cloned per rakshasa
+  let ramaRig = null, rakTemplate = null, ramaFill = null;
+  let ramaKilt = null;
+  const RAK_ANIM = [];
+  const windUniforms = [];
+  const gustUniforms = [];
+  const WIND = { gust: 0.35, t: 0 };
+
+  let leafSystem = null;
+  let agniRingMesh, agniRingMat, agniGlowMesh, agniGlowMat;
+
+  const arrowPool = [];
+  const enemyPool = [];
+  const particlePool = [];
+  const tmpVecA = new THREE.Vector3();
+  const tmpVecB = new THREE.Vector3();
+  const tmpVecC = new THREE.Vector3();
+  const camTarget = new THREE.Vector3(-0.4, 1.25, -10.0);
+  const camDesired = new THREE.Vector3(0, 5.1, 8.7);
+
+  function initScene() {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.info.autoReset = false;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.4;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    // A cheap procedural environment: warm sky above, dark forest below, one sun blob.
+    // Without it, metal reads as flat black; with it, iron and gold respond to the light.
+    let envTexture = null;
+    (function buildEnvironment() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 0, 128);
+      grad.addColorStop(0, '#3a3226');
+      grad.addColorStop(0.42, '#8a6b3f');
+      grad.addColorStop(0.52, '#4b4a34');
+      grad.addColorStop(1, '#14180f');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 256, 128);
+      const sun = g.createRadialGradient(74, 40, 2, 74, 40, 34);
+      sun.addColorStop(0, 'rgba(255,236,196,1)');
+      sun.addColorStop(1, 'rgba(255,210,140,0)');
+      g.fillStyle = sun;
+      g.fillRect(0, 0, 256, 128);
+      const tex = new THREE.CanvasTexture(c);
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      envTexture = pmrem.fromEquirectangular(tex).texture;
+      tex.dispose();
+      pmrem.dispose();
+    })();
+
+    scene = new THREE.Scene();
+    scene.environment = envTexture;
+    scene.environmentIntensity = 0.55;
+    scene.background = new THREE.Color(0x0e140f);
+    scene.fog = new THREE.FogExp2(0x26352f, 0.0135);
+
+    camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.3, 300);
+    camera.position.set(2.2, 5.1, 8.7);
+    camera.lookAt(camTarget);
+
+    // Lighting
+    const hemi = new THREE.HemisphereLight(0x9ec4d6, 0x7c5228, 2.55);
+    scene.add(hemi);
+
+    // Key: low warm sun through the canopy, and the only shadow caster.
+    const dir = new THREE.DirectionalLight(0xffb877, 5.4);
+    dir.position.set(-14, 13, 16);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(1024, 1024);
+    dir.shadow.camera.left = -18;
+    dir.shadow.camera.right = 18;
+    dir.shadow.camera.top = 18;
+    dir.shadow.camera.bottom = -18;
+    dir.shadow.camera.near = 1;
+    dir.shadow.camera.far = 60;
+    dir.shadow.bias = -0.0012;
+    dir.shadow.normalBias = 0.02;
+    scene.add(dir);
+    scene.add(dir.target);
+
+    // Cool rim from behind: separates the figures from the dark forest.
+    const rim = new THREE.DirectionalLight(0x74b0e0, 2.8);
+    rim.position.set(9, 7, -20);
+    scene.add(rim);
+
+    // A warm light that travels with Rama so the player reads against the dark field.
+    ramaTorch = new THREE.PointLight(0xffc07a, 9.5, 26, 1.4);
+    ramaTorch.position.set(-2.2, 4.4, 2.8);
+    scene.add(ramaTorch);
+
+    // Pre-added dynamic light for AGNI burst (zero runtime shader compile)
+    // a warm counter-light on the other side: the camera orbits, so the figure keeps an edge
+    const rimWarm = new THREE.DirectionalLight(0xffb070, 1.25);
+    rimWarm.position.set(6, 3.2, -9);
+    scene.add(rimWarm);
+    const fill = new THREE.DirectionalLight(0x8fa6cc, 1.75);
+    fill.position.set(3, 3.4, 12);
+    scene.add(fill);
+
+    agniLight = new THREE.PointLight(0xff7a2a, 0, 22, 1.6);
+    agniLight.position.set(0, 2.0, 0);
+    scene.add(agniLight);
+
+    // Ground: 220x220 plane with radial darkening via vertex colors
+    const groundGeo = new THREE.PlaneGeometry(150, 150, 64, 64);
+    groundGeo.rotateX(-Math.PI / 2);
+    const posAttr = groundGeo.attributes.position;
+    const gColors = new Float32Array(posAttr.count * 3);
+    const edgeColor = new THREE.Color(PAL.fogHex);
+    for (let i = 0; i < posAttr.count; i++) {
+      const gx = posAttr.getX(i);
+      const gz = posAttr.getZ(i);
+      const dist = Math.hypot(gx, gz);
+      const t = Math.min(1, Math.max(0, (dist - 34) / 40));
+      const s = t * t * (3 - 2 * t);
+      gColors[i * 3] = 1 * (1 - s) + edgeColor.r * s * 0.9;
+      gColors[i * 3 + 1] = 1 * (1 - s) + edgeColor.g * s * 0.9;
+      gColors[i * 3 + 2] = 1 * (1 - s) + edgeColor.b * s * 0.9;
+      const relief = Math.min(1, dist / 18);
+      const h = (Math.sin(gx * 0.21) * 0.22 + Math.cos(gz * 0.17) * 0.18 + Math.sin((gx + gz) * 0.09) * 0.35) * relief;
+      posAttr.setY(i, h);
+    }
+    groundGeo.computeVertexNormals();
+    groundGeo.setAttribute('color', new THREE.BufferAttribute(gColors, 3));
+
+    const groundTex = createGroundTexture();
+    groundTex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    groundTexRef = groundTex;
+    const groundMat = new THREE.MeshStandardMaterial({
+      map: groundTex,
+      color: 0xe4d6c0,
+      vertexColors: true,
+      roughness: 0.96,
+      metalness: 0.02
+    });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Post: a little bloom for embers and gold, then a grade with vignette and grain.
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.62, 0.7, 0.68);
+    composer.addPass(bloomPass);
+    const gradePass = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.9 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: [
+        'uniform sampler2D tDiffuse; uniform float uTime; uniform float uVig; varying vec2 vUv;',
+        'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
+        'void main(){',
+        '  vec2 dir = vUv - vec2(0.5);',
+        '  float fringe = 0.0016 * length(dir);',
+        '  vec3 c;',
+        '  c.r = texture2D(tDiffuse, vUv + dir * fringe).r;',
+        '  c.g = texture2D(tDiffuse, vUv).g;',
+        '  c.b = texture2D(tDiffuse, vUv - dir * fringe).b;',
+        '  float lum = dot(c, vec3(0.299, 0.587, 0.114));',
+        '  vec3 shadowTint = vec3(0.22, 0.42, 0.48);',
+        '  vec3 highTint = vec3(1.14, 0.98, 0.76);',
+        '  c = mix(c * shadowTint * 2.5, c * highTint, smoothstep(0.14, 0.68, lum));',
+        '  float grey = dot(c, vec3(0.333));',
+        '  c = mix(vec3(grey), c, 1.07);',
+        '  c = floor(c * 30.0) / 30.0;',
+        '  float d = distance(vUv, vec2(0.5, 0.52));',
+        '  c *= mix(1.0, smoothstep(0.98, 0.34, d), uVig * 0.19);',
+        '  c = pow(c, vec3(0.88));',
+        '  c *= 1.55;',
+        '  c += vec3(0.020, 0.013, 0.006);',
+        '  float g = hash(vUv * 1024.0 + uTime) - 0.5;',
+        '  c += g * 0.022;',
+        '  gl_FragColor = vec4(c, 1.0);',
+        '}'
+      ].join('\n')
+    });
+    composer.addPass(gradePass);
+    gradeShader = gradePass;
+
+    // Backdrop: open-ended cylinder radius 130, height 80, rendered from inside
+    // Seam at theta = 0 (+Z, behind start position)
+    const backdropGeo = new THREE.CylinderGeometry(58, 58, 110, 64, 4, true);
+    const bPos = backdropGeo.attributes.position;
+    const bColors = new Float32Array(bPos.count * 3);
+    const fogC = new THREE.Color(PAL.fogHex);
+    const skyC = new THREE.Color(0x0b100b);
+    for (let i = 0; i < bPos.count; i++) {
+      const by = bPos.getY(i); // -40 to +40 (cylinder placed at y=28 -> world -12 to +68)
+      if (by < 4) {
+        const k = Math.max(0, Math.min(1, (by + 32) / 34));
+        bColors[i * 3] = fogC.r * (1 - k) + 0.85 * k;
+        bColors[i * 3 + 1] = fogC.g * (1 - k) + 0.88 * k;
+        bColors[i * 3 + 2] = fogC.b * (1 - k) + 0.85 * k;
+      } else if (by > 20) {
+        const k = Math.max(0, Math.min(1, (by - 20) / 20));
+        bColors[i * 3] = 0.85 * (1 - k) + skyC.r * k;
+        bColors[i * 3 + 1] = 0.88 * (1 - k) + skyC.g * k;
+        bColors[i * 3 + 2] = 0.85 * (1 - k) + skyC.b * k;
+      } else {
+        bColors[i * 3] = 0.85;
+        bColors[i * 3 + 1] = 0.88;
+        bColors[i * 3 + 2] = 0.85;
+      }
+    }
+    backdropGeo.setAttribute('color', new THREE.BufferAttribute(bColors, 3));
+    backdropMat = new THREE.MeshBasicMaterial({
+      side: THREE.BackSide,
+      vertexColors: true,
+      fog: true
+    });
+    const backdrop = new THREE.Mesh(backdropGeo, backdropMat);
+    backdrop.position.y = 34;
+    scene.add(backdrop);
+
+    const shadowTex = createShadowTexture();
+    const shadowGeo = new THREE.PlaneGeometry(1, 1);
+    shadowGeo.rotateX(-Math.PI / 2);
+
+    // Build deterministic debris
+    buildDebris();
+
+    // Build Rama (~1.8m tall)
+    buildRama(shadowGeo, shadowTex);
+    if (ramaModel) scene.add(ramaModel);
+    ramaGroup.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+
+    // Build pooled enemies (45 slots)
+    buildEnemyPool(shadowGeo, shadowTex);
+
+    // Build pooled arrows (32 slots)
+    buildArrowPool();
+
+    // Build pooled particles (260 slots)
+    buildParticlePool();
+
+    // Build AGNI expanding fire ring
+    agniRingMat = new THREE.MeshBasicMaterial({
+      color: 0xff7a2a,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const agniRingGeo = new THREE.RingGeometry(0.76, 1.0, 48);
+    agniRingGeo.rotateX(-Math.PI / 2);
+    agniRingMesh = new THREE.Mesh(agniRingGeo, agniRingMat);
+    agniRingMesh.position.y = 0.18;
+    agniRingMesh.visible = false;
+    scene.add(agniRingMesh);
+
+    agniGlowMat = new THREE.MeshBasicMaterial({
+      color: 0xffc66d,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const agniTorusGeo = new THREE.TorusGeometry(0.88, 0.065, 8, 48);
+    agniTorusGeo.rotateX(Math.PI / 2);
+    agniGlowMesh = new THREE.Mesh(agniTorusGeo, agniGlowMat);
+    agniGlowMesh.position.y = 0.35;
+    agniGlowMesh.visible = false;
+    scene.add(agniGlowMesh);
+  }
+
+  function buildDebris() {
+    const rng = createRng(1082731);
+    const debrisGroup = new THREE.Group();
+    scene.add(debrisGroup);
+
+    function pickPoint(minR, maxR) {
+      for (let tries = 0; tries < 20; tries++) {
+        const angle = rng() * Math.PI * 2;
+        const dist = minR + Math.sqrt(rng()) * (Math.min(maxR, 26) - minR);
+        const x = Math.cos(angle) * dist;
+        const z = Math.sin(angle) * dist;
+        if (Math.hypot(x, z) >= 6.0) return { x, z };
+      }
+      return { x: minR, z: 0 };
+    }
+
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x4b3322, roughness: 0.9 });
+    const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x3b281b, roughness: 0.92 });
+    const ironMat = new THREE.MeshStandardMaterial({ color: PAL.rakArmor, roughness: 0.55, metalness: 0.55 });
+    const goldTrimMat = new THREE.MeshStandardMaterial({ color: PAL.gold, roughness: 0.45, metalness: 0.65 });
+    const shieldMat = new THREE.MeshStandardMaterial({ color: 0x5c4938, roughness: 0.75, metalness: 0.3 });
+    const bannerMat = new THREE.MeshStandardMaterial({ color: 0x6e2b24, roughness: 0.88, side: THREE.DoubleSide });
+    const arrowWoodMat = new THREE.MeshStandardMaterial({ color: 0x6e5138, roughness: 0.85 });
+    const fletchMat = new THREE.MeshStandardMaterial({ color: 0xb7a88e, roughness: 0.9, side: THREE.DoubleSide });
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x423b36, roughness: 0.95 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: PAL.leaves, roughness: 0.92 });
+    leafMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = { value: 0 };
+      shader.uniforms.uGust = { value: 0.35 };
+      windUniforms.push(shader.uniforms.uTime);
+      gustUniforms.push(shader.uniforms.uGust);
+      // A travelling wave through world position, not a per-blob jitter: the gust
+      // rolls across the forest from one side, and the lower growth answers a beat late.
+      shader.vertexShader = 'uniform float uTime;\nuniform float uGust;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        ['#include <begin_vertex>',
+         'vec3 wpos = (modelMatrix * vec4(position, 1.0)).xyz;',
+         '#ifdef USE_INSTANCING',
+         'wpos = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;',
+         '#endif',
+         'float wh = clamp((wpos.y - 0.25) / 3.6, 0.0, 1.0);',
+         'float ph = wpos.x * 0.15 + wpos.z * 0.11 - uTime * 1.55 + (1.0 - wh) * 1.25;',
+         'float amp = (0.020 + 0.085 * uGust) * (0.30 + 0.70 * wh);',
+         'transformed.x += sin(ph) * amp * 1.15;',
+         'transformed.z += cos(ph * 0.85) * amp * 0.75;',
+         'transformed.y += sin(ph * 1.7) * amp * 0.30;'].join('\n')
+      );
+    };
+    // Leaf-cluster texture: scattered leaf shapes with alpha so foliage masses read as leaves, not boulders
+    const folTex = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 512;
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, 512, 512);
+      for (let i = 0; i < 420; i++) {
+        const x = Math.random() * 512, y = Math.random() * 512;
+        const w = 16 + Math.random() * 30, h = w * (0.42 + Math.random() * 0.4);
+        const a = Math.random() * Math.PI;
+        const l = 0.55 + Math.random() * 0.45;
+        g.save(); g.translate(x, y); g.rotate(a);
+        g.fillStyle = `rgba(${Math.round(74 * l)},${Math.round(104 * l)},${Math.round(66 * l)},1)`;
+        g.beginPath(); g.ellipse(0, 0, w * 0.5, h * 0.5, 0, 0, 6.2832); g.fill();
+        g.restore();
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3);
+      return t;
+    })();
+    const folMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff, map: folTex, alphaTest: 0.55, side: THREE.DoubleSide,
+      roughness: 0.95, flatShading: true
+    });
+    folMat.onBeforeCompile = leafMat.onBeforeCompile;
+
+    // The layer that meets the lens needs finer leaves than the masses behind it: the same
+    // cluster texture at 3x3 puts palm-sized leaves on a blob a metre from the camera.
+    const folTexNear = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 512;
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, 512, 512);
+      for (let i = 0; i < 1500; i++) {
+        const x = Math.random() * 512, y = Math.random() * 512;
+        const w = 7 + Math.random() * 13, h = w * (0.40 + Math.random() * 0.38);
+        const a = Math.random() * Math.PI;
+        const l = 0.5 + Math.random() * 0.5;
+        g.save(); g.translate(x, y); g.rotate(a);
+        g.fillStyle = `rgba(${Math.round(66 * l)},${Math.round(96 * l)},${Math.round(60 * l)},1)`;
+        g.beginPath(); g.ellipse(0, 0, w * 0.5, h * 0.5, 0, 0, 6.2832); g.fill();
+        g.restore();
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 4);
+      return t;
+    })();
+    const folMatNear = new THREE.MeshStandardMaterial({
+      color: 0xffffff, map: folTexNear, alphaTest: 0.5, side: THREE.DoubleSide,
+      roughness: 0.95, flatShading: true
+    });
+    folMatNear.onBeforeCompile = leafMat.onBeforeCompile;
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 0.95 });
+
+    // 3 broken chariot wheels (torus + 10 spokes + hub, tilted)
+    const wheelRimGeo = new THREE.TorusGeometry(0.95, 0.07, 8, 22);
+    const wheelHubGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.24, 12);
+    wheelHubGeo.rotateX(Math.PI / 2);
+    const spokeGeo = new THREE.CylinderGeometry(0.025, 0.025, 1.78, 6);
+
+    for (let i = 0; i < 3; i++) {
+      const pt = pickPoint(9, 44);
+      const wheel = new THREE.Group();
+      const rim = new THREE.Mesh(wheelRimGeo, woodMat);
+      wheel.add(rim);
+      const hub = new THREE.Mesh(wheelHubGeo, ironMat);
+      wheel.add(hub);
+      for (let s = 0; s < 10; s++) {
+        if (s === 2 || s === 7) continue; // broken spokes
+        const spoke = new THREE.Mesh(spokeGeo, darkWoodMat);
+        spoke.rotation.z = (s / 10) * Math.PI * 2;
+        wheel.add(spoke);
+      }
+      wheel.position.set(pt.x, 0.22 + rng() * 0.15, pt.z);
+      wheel.rotation.set(Math.PI * 0.36 + (rng() - 0.5) * 0.4, rng() * Math.PI * 2, (rng() - 0.5) * 0.5);
+      debrisGroup.add(wheel);
+    }
+
+    // 5 shields (low cylinders, half-buried)
+    const shieldGeo = new THREE.CylinderGeometry(0.62, 0.62, 0.08, 16);
+    const bossGeo = new THREE.SphereGeometry(0.14, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    for (let i = 0; i < 5; i++) {
+      const pt = pickPoint(7.5, 48);
+      const sh = new THREE.Group();
+      sh.add(new THREE.Mesh(shieldGeo, shieldMat));
+      const boss = new THREE.Mesh(bossGeo, ironMat);
+      boss.position.y = 0.04;
+      sh.add(boss);
+      sh.position.set(pt.x, 0.03, pt.z);
+      sh.rotation.set((rng() - 0.5) * 0.9, rng() * Math.PI * 2, 0.45 + rng() * 0.6);
+      debrisGroup.add(sh);
+    }
+
+    // 30 arrows stuck in the ground at random angles
+    const dArrowShaftGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.95, 5);
+    dArrowShaftGeo.translate(0, 0.475, 0);
+    const dArrowTipGeo = new THREE.ConeGeometry(0.03, 0.11, 5);
+    dArrowTipGeo.rotateX(Math.PI);
+    dArrowTipGeo.translate(0, 0.05, 0);
+    const dFletchGeo = new THREE.PlaneGeometry(0.09, 0.16);
+    dFletchGeo.translate(0, 0.85, 0);
+
+    for (let i = 0; i < 30; i++) {
+      const pt = pickPoint(6.5, 50);
+      const arr = new THREE.Group();
+      arr.add(new THREE.Mesh(dArrowShaftGeo, arrowWoodMat));
+      arr.add(new THREE.Mesh(dArrowTipGeo, ironMat));
+      const f1 = new THREE.Mesh(dFletchGeo, fletchMat);
+      const f2 = new THREE.Mesh(dFletchGeo, fletchMat);
+      f2.rotation.y = Math.PI / 2;
+      arr.add(f1, f2);
+      arr.position.set(pt.x, -0.14, pt.z);
+      arr.rotation.set((rng() - 0.5) * 0.85, rng() * Math.PI * 2, (rng() - 0.5) * 0.85);
+      debrisGroup.add(arr);
+    }
+
+    // 3 torn banners on poles (plane with ragged bottom)
+    const poleGeo = new THREE.CylinderGeometry(0.04, 0.055, 3.6, 8);
+    poleGeo.translate(0, 1.8, 0);
+    const crossGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.95, 6);
+    crossGeo.rotateZ(Math.PI / 2);
+    const clothGeo = new THREE.PlaneGeometry(0.84, 1.5, 6, 6);
+    const cPos = clothGeo.attributes.position;
+    for (let i = 0; i < cPos.count; i++) {
+      const y = cPos.getY(i);
+      const x = cPos.getX(i);
+      if (y < -0.55) {
+        const jag = Math.sin(x * 16) * 0.22 + (Math.abs(x) > 0.2 ? -0.12 : 0.14);
+        cPos.setY(i, y + jag);
+      }
+      cPos.setZ(i, Math.sin(y * 3 + x * 2) * 0.06);
+    }
+    clothGeo.computeVertexNormals();
+
+    for (let i = 0; i < 3; i++) {
+      const pt = pickPoint(14, 46);
+      const banner = new THREE.Group();
+      banner.add(new THREE.Mesh(poleGeo, darkWoodMat));
+      const cross = new THREE.Mesh(crossGeo, goldTrimMat);
+      cross.position.y = 3.35;
+      banner.add(cross);
+      const cloth = new THREE.Mesh(clothGeo, bannerMat);
+      cloth.position.set(0, 2.58, 0.04);
+      banner.add(cloth);
+      banner.position.set(pt.x, -0.1, pt.z);
+      banner.rotation.set((rng() - 0.5) * 0.35, rng() * Math.PI * 2, (rng() - 0.5) * 0.35);
+      debrisGroup.add(banner);
+    }
+
+    // 6 saala trees around the edge (tapered trunk + 3-4 flattened spheres #2f3a26)
+    const trunkGeo = new THREE.CylinderGeometry(0.28, 0.58, 12.0, 9);
+    trunkGeo.translate(0, 6.0, 0);
+    const canopyGeo = new THREE.SphereGeometry(3.2, 10, 8);
+    for (let i = 0; i < 6; i++) {
+      const angle = (i / 6) * Math.PI * 2 + 0.38 + (rng() - 0.5) * 0.25;
+      const dist = 63 + rng() * 14;
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+      const scaleH = 0.85 + rng() * 0.35;
+      trunk.scale.set(1, scaleH, 1);
+      tree.add(trunk);
+
+      const clusterCount = 3 + (i % 2);
+      for (let c = 0; c < clusterCount; c++) {
+        const crown = new THREE.Mesh(canopyGeo, leafMat);
+        const oy = (10.5 + c * 1.45) * scaleH;
+        const ox = (c === 0 ? 0 : (rng() - 0.5) * 2.8);
+        const oz = (c === 0 ? 0 : (rng() - 0.5) * 2.8);
+        crown.position.set(ox, oy, oz);
+        const rScale = 0.85 + rng() * 0.45;
+        crown.scale.set(rScale * 1.25, rScale * 0.52, rScale * 1.2);
+        tree.add(crown);
+      }
+      tree.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist);
+      debrisGroup.add(tree);
+    }
+
+    // Shafts of light coming down through the canopy, drifting with the wind
+    {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+      const g2 = c.getContext('2d');
+      const gr = g2.createLinearGradient(0, 0, 0, 256);
+      gr.addColorStop(0, 'rgba(255,226,170,0.55)');
+      gr.addColorStop(0.45, 'rgba(255,214,150,0.20)');
+      gr.addColorStop(1, 'rgba(255,200,130,0)');
+      g2.fillStyle = gr; g2.fillRect(0, 0, 64, 256);
+      // hard vertical edges made each quad read as a pale panel: fade it out sideways
+      const hg = g2.createLinearGradient(0, 0, 64, 0);
+      hg.addColorStop(0, 'rgba(255,255,255,0)');
+      hg.addColorStop(0.35, 'rgba(255,255,255,0.75)');
+      hg.addColorStop(0.5, 'rgba(255,255,255,1)');
+      hg.addColorStop(0.65, 'rgba(255,255,255,0.75)');
+      hg.addColorStop(1, 'rgba(255,255,255,0)');
+      g2.globalCompositeOperation = 'destination-in';
+      g2.fillStyle = hg; g2.fillRect(0, 0, 64, 256);
+      g2.globalCompositeOperation = 'source-over';
+      const shaftTex = new THREE.CanvasTexture(c);
+      const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.72, color: 0xdfe9ff, fog: false });
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2 + rng() * 0.5;
+        const r = 5 + rng() * 21;
+        const w = 2.4 + rng() * 2.6;
+        const shaft = new THREE.Mesh(new THREE.PlaneGeometry(w, 13 + rng() * 6), shaftMat);
+        shaft.position.set(Math.cos(a) * r, 6.5, Math.sin(a) * r);
+        shaft.rotation.y = rng() * 3;
+        shaft.userData.shaft = true;
+        shaft.userData.shaftR = w * 0.75 + 1.2;
+        debrisGroup.add(shaft);
+      }
+    }
+
+    // Low ground mist, so the floor recedes into atmosphere
+    const mistCanvas = document.createElement('canvas');
+    mistCanvas.width = mistCanvas.height = 128;
+    const mg = mistCanvas.getContext('2d');
+    const grad = mg.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(190,205,215,0.55)');
+    grad.addColorStop(0.55, 'rgba(150,170,185,0.22)');
+    grad.addColorStop(1, 'rgba(120,140,160,0)');
+    mg.fillStyle = grad;
+    mg.fillRect(0, 0, 128, 128);
+    const mistTex = new THREE.CanvasTexture(mistCanvas);
+    // the mist was reading as a teal sheet once the exposure came up: fewer, fainter, cooler-neutral
+    const mistMat = new THREE.MeshBasicMaterial({ map: mistTex, transparent: true, depthWrite: false, opacity: 0.24, color: 0xa9b6bb });
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + rng() * 0.4;
+      const r = 4 + rng() * 26;
+      const w = 9 + rng() * 12;
+      const mist = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.45), mistMat);
+      mist.position.set(Math.cos(a) * r, 0.35 + rng() * 0.5, Math.sin(a) * r);
+      mist.rotation.x = -Math.PI / 2.35;
+      mist.rotation.z = rng() * 3;
+      debrisGroup.add(mist);
+    }
+
+    // A real forest ring: instanced trunks and crowns in three bands of depth, all the way round.
+    const ringTrunkGeo = new THREE.CylinderGeometry(0.16, 0.5, 1, 7);
+    ringTrunkGeo.translate(0, 0.5, 0);
+    const ringCrownGeo = new THREE.IcosahedronGeometry(1, 1);
+    const NTREE = 190;
+    const trunkIM = new THREE.InstancedMesh(ringTrunkGeo, trunkMat, NTREE);
+    const crownIM = new THREE.InstancedMesh(ringCrownGeo, leafMat, NTREE * 3);
+    const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), sc3 = new THREE.Vector3();
+    let ci = 0;
+    for (let i = 0; i < NTREE; i++) {
+      const band = i / NTREE;
+      const radius = 18.6 + band * 44 + rng() * 5;
+      const ang = rng() * Math.PI * 2;
+      const h = 9 + rng() * 8;
+      const x = Math.cos(ang) * radius, z = Math.sin(ang) * radius;
+      q4.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28);
+      m4.compose(v3.set(x, 0, z), q4, sc3.set(0.8 + rng() * 0.6, h, 0.8 + rng() * 0.6));
+      trunkIM.setMatrixAt(i, m4);
+      for (let c = 0; c < 3; c++) {
+        const cr = (1.9 + rng() * 1.5) * (h / 11);
+        m4.compose(
+          v3.set(x + (rng() - 0.5) * 3.4, h * (0.72 + c * 0.11) + rng() * 0.7, z + (rng() - 0.5) * 3.4),
+          q4.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
+          sc3.set(cr * 1.5, cr * 0.62, cr * 1.4)
+        );
+        crownIM.setMatrixAt(ci++, m4);
+      }
+    }
+    trunkIM.instanceMatrix.needsUpdate = true;
+    crownIM.instanceMatrix.needsUpdate = true;
+    trunkIM.castShadow = true;
+    crownIM.castShadow = false;
+    debrisGroup.add(trunkIM);
+    debrisGroup.add(crownIM);
+
+    // The thicket that closes the clearing. Without it the tree ring simply stopped and
+    // the player walked out onto bare ground; the edge should read as forest thickening.
+    {
+      const hedgeGeo = new THREE.IcosahedronGeometry(1, 1);
+      const N_HEDGE = 560;
+      // the hedge catches the key head-on and read as a lit green wall, so it sits darker
+      const hedgeMat = folMatNear.clone();
+      hedgeMat.color = new THREE.Color(0x5f6b52);
+      const hedgeIM = new THREE.InstancedMesh(hedgeGeo, hedgeMat, N_HEDGE);
+      const hm = new THREE.Matrix4(), hq = new THREE.Quaternion(), hv = new THREE.Vector3(), hs = new THREE.Vector3();
+      for (let i = 0; i < N_HEDGE; i++) {
+        const a = (i / N_HEDGE) * Math.PI * 2 + rng() * 0.08;
+        const r = 15.4 + rng() * 2.8;
+        const h = 1.5 + rng() * 2.4;
+        hq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28);
+        hm.compose(
+          hv.set(Math.cos(a) * r, h * 0.55 + rng() * 0.35, Math.sin(a) * r),
+          hq,
+          hs.set(1.6 + rng() * 1.7, h * 0.60, 1.6 + rng() * 1.7)
+        );
+        hedgeIM.setMatrixAt(i, hm);
+      }
+      hedgeIM.instanceMatrix.needsUpdate = true;
+      hedgeIM.frustumCulled = false;
+      debrisGroup.add(hedgeIM);
+      const NT = 48;
+      const hedgeTrunks = new THREE.InstancedMesh(ringTrunkGeo, trunkMat, NT);
+      for (let i = 0; i < NT; i++) {
+        const a = (i / NT) * Math.PI * 2 + rng() * 0.14;
+        const r = 15.6 + rng() * 2.0;
+        hm.compose(
+          hv.set(Math.cos(a) * r, 0, Math.sin(a) * r),
+          hq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
+          hs.set(0.9 + rng() * 0.5, 11 + rng() * 6, 0.9 + rng() * 0.5)
+        );
+        hedgeTrunks.setMatrixAt(i, hm);
+      }
+      hedgeTrunks.instanceMatrix.needsUpdate = true;
+      debrisGroup.add(hedgeTrunks);
+    }
+
+    // Leaves that detach and drift: a soft particle field around the clearing
+    {
+      const N = 320;
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(N * 3);
+      const ph = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        const a = rng() * Math.PI * 2, r = 2 + rng() * 26;
+        pos[i * 3] = Math.cos(a) * r;
+        pos[i * 3 + 1] = 0.4 + rng() * 7.5;
+        pos[i * 3 + 2] = Math.sin(a) * r;
+        ph[i] = rng() * 6.28;
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
+      const leafTex = (() => {
+        const c = document.createElement('canvas'); c.width = c.height = 32;
+        const g2 = c.getContext('2d');
+        g2.fillStyle = '#9a7a3e';
+        g2.beginPath(); g2.ellipse(16, 16, 6, 12, 0.6, 0, 6.29); g2.fill();
+        g2.fillStyle = '#6d5628';
+        g2.beginPath(); g2.ellipse(16, 16, 2, 10, 0.6, 0, 6.29); g2.fill();
+        return new THREE.CanvasTexture(c);
+      })();
+      const mat = new THREE.PointsMaterial({ size: 0.13, map: leafTex, transparent: true, depthWrite: false, opacity: 0.85, alphaTest: 0.2 });
+      const pts = new THREE.Points(geo, mat);
+      pts.frustumCulled = false;
+      scene.add(pts);
+      leafSystem = { pts, pos, ph, N };
+    }
+
+    // Foliage in layers: canopy masses overhead, mid-ground masses, undergrowth near the floor
+    {
+      const blob = new THREE.IcosahedronGeometry(1, 2);
+      {
+        const bp = blob.attributes.position;
+        for (let i = 0; i < bp.count; i++) {
+          const k = 0.72 + rng() * 0.56;
+          bp.setXYZ(i, bp.getX(i) * k, bp.getY(i) * k, bp.getZ(i) * k);
+        }
+        blob.computeVertexNormals();
+      }
+      const canopyIM = new THREE.InstancedMesh(blob, folMat, 90);
+      const midIM = new THREE.InstancedMesh(blob, folMat, 120);
+      const underIM = new THREE.InstancedMesh(blob, folMat, 150);
+      const detailIM = new THREE.InstancedMesh(blob, folMat, 540);
+      const nearIM = new THREE.InstancedMesh(blob, folMatNear, 420);
+      const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), vv = new THREE.Vector3(), ss = new THREE.Vector3();
+      for (let i = 0; i < 90; i++) {
+        const a = rng() * Math.PI * 2, r = 14.5 + rng() * 21;
+        const sc = 3.2 + rng() * 3.4;
+        mm.compose(vv.set(Math.cos(a) * r, 12 + rng() * 8, Math.sin(a) * r),
+          qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
+          ss.set(sc * 1.3, sc * 0.65, sc * 1.25));
+        canopyIM.setMatrixAt(i, mm);
+      }
+      for (let i = 0; i < 120; i++) {
+        const a = rng() * Math.PI * 2, r = 14.5 + rng() * 22;
+        const sc = 1.2 + rng() * 1.9;
+        mm.compose(vv.set(Math.cos(a) * r, 4.9 + rng() * 4.4, Math.sin(a) * r),
+          qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
+          ss.set(sc * 1.35, sc * 0.8, sc * 1.3));
+        midIM.setMatrixAt(i, mm);
+      }
+      for (let i = 0; i < 540; i++) {
+        const a = rng() * Math.PI * 2, r = 2.4 + rng() * 9;
+        const sc = 0.075 + rng() * 0.185;
+        mm.compose(vv.set(Math.cos(a) * r, sc * 0.7, Math.sin(a) * r),
+          qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
+          ss.set(sc * 1.3, sc * 0.85, sc * 1.25));
+        detailIM.setMatrixAt(i, mm);
+      }
+      for (let i = 0; i < 150; i++) {
+        const a = rng() * Math.PI * 2, r = 13.6 + rng() * 11;
+        const sc = 0.35 + rng() * 0.7;
+        mm.compose(vv.set(Math.cos(a) * r, sc * 0.55, Math.sin(a) * r),
+          qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
+          ss.set(sc * 1.4, sc * 0.9, sc * 1.3));
+        underIM.setMatrixAt(i, mm);
+      }
+      // near foliage: small clusters crowded round the camera's orbit, so the leaves that
+      // pass the lens are the same size as the ones further back
+      for (let i = 0; i < 420; i++) {
+        const a = rng() * Math.PI * 2, r = 2.3 + rng() * 7.2;
+        const sc = 0.085 + rng() * 0.20;
+        mm.compose(vv.set(Math.cos(a) * r, sc * 0.6 + rng() * 0.35, Math.sin(a) * r),
+          qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28),
+          ss.set(sc * 1.45, sc * 0.9, sc * 1.35));
+        nearIM.setMatrixAt(i, mm);
+      }
+      canopyIM.instanceMatrix.needsUpdate = midIM.instanceMatrix.needsUpdate = underIM.instanceMatrix.needsUpdate = detailIM.instanceMatrix.needsUpdate = nearIM.instanceMatrix.needsUpdate = true;
+      const cvar = new THREE.Color();
+      for (const m of [canopyIM, midIM, underIM, detailIM, nearIM]) {
+        m.castShadow = false; m.receiveShadow = false;
+        for (let i = 0; i < m.count; i++) {
+          const h = 0.31 + rng() * 0.12, sat = 0.16 + rng() * 0.20, lig = 0.070 + rng() * 0.085;
+          m.setColorAt(i, cvar.setHSL(h, sat, lig));
+        }
+        m.instanceColor.needsUpdate = true;
+        debrisGroup.add(m);
+      }
+      // no per-instance raycast against the brush: it cost more than it was worth. The
+      // camera is held inside the clearing radially instead, and the mid layer sits high
+      // enough that it does not hang into the lens.
+    }
+
+    // ---- forest floor: leaf litter, pebbles, fallen logs
+    // At the play camera the floor was a painted surface with nothing to give it scale.
+    // Litter cards lying flat do that: same leaf shapes as the bushes, dark and damp.
+    {
+      const floorH = (x, z) => {
+        const d = Math.hypot(x, z);
+        const relief = Math.min(1, d / 18);
+        return (Math.sin(x * 0.21) * 0.22 + Math.cos(z * 0.17) * 0.18 + Math.sin((x + z) * 0.09) * 0.35) * relief;
+      };
+      const m4 = new THREE.Matrix4(), pv = new THREE.Vector3(), q4 = new THREE.Quaternion(), s3 = new THREE.Vector3();
+      const cardGeo = new THREE.PlaneGeometry(1, 1);
+      const litterMat = new THREE.MeshBasicMaterial({
+        map: folTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide,
+        color: 0x4c432a, depthWrite: false
+      });
+      const litterIM = new THREE.InstancedMesh(cardGeo, litterMat, 1300);
+      litterIM.frustumCulled = false;
+      litterIM.renderOrder = 1;
+      const eul = new THREE.Euler();
+      for (let i = 0; i < 1300; i++) {
+        const a = rng() * Math.PI * 2;
+        const r = 1.4 + Math.sqrt(rng()) * 27;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        const sc = 0.09 + rng() * 0.17;
+        eul.set(-Math.PI / 2 + (rng() - 0.5) * 0.3, rng() * 6.283, (rng() - 0.5) * 0.2, 'YXZ');
+        m4.compose(
+          pv.set(x, floorH(x, z) + 0.015 + rng() * 0.02, z),
+          q4.setFromEuler(eul),
+          s3.set(sc * 1.5, sc, sc * 1.25)
+        );
+        litterIM.setMatrixAt(i, m4);
+      }
+      litterIM.instanceMatrix.needsUpdate = true;
+      debrisGroup.add(litterIM);
+
+      // pebbles and clods: small, dull, catching the moon on their tops
+      const pebGeo = new THREE.DodecahedronGeometry(0.085, 0);
+      const pebIM = new THREE.InstancedMesh(pebGeo, rockMat, 260);
+      pebIM.frustumCulled = false;
+      for (let i = 0; i < 260; i++) {
+        const a = rng() * Math.PI * 2;
+        const r = 1.6 + Math.sqrt(rng()) * 20;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        const sc = 0.5 + rng() * 1.4;
+        m4.compose(
+          pv.set(x, floorH(x, z) + 0.03 * sc, z),
+          q4.setFromEuler(eul.set(rng() * 3, rng() * 6.28, rng() * 3, 'YXZ')),
+          s3.set(sc, sc * (0.5 + rng() * 0.4), sc)
+        );
+        pebIM.setMatrixAt(i, m4);
+      }
+      pebIM.instanceMatrix.needsUpdate = true;
+      debrisGroup.add(pebIM);
+
+      // fallen logs, half sunk, mossy on top
+      const mossMat = new THREE.MeshStandardMaterial({ color: 0x3d4a28, roughness: 0.95 });
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + 0.7 + rng() * 0.6;
+        const r = 6.5 + rng() * 9;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        const len = 2.6 + rng() * 1.9;
+        const rad = 0.17 + rng() * 0.10;
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.86, rad, len, 9), darkWoodMat);
+        log.rotation.set(0, rng() * 6.28, Math.PI / 2 + (rng() - 0.5) * 0.10);
+        log.position.set(x, floorH(x, z) + rad * 0.72, z);
+        log.castShadow = false;
+        debrisGroup.add(log);
+        const moss = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.9, rad * 1.02, len * 0.94, 9, 1, true, 0, Math.PI), mossMat);
+        moss.rotation.copy(log.rotation);
+        moss.position.copy(log.position).add(new THREE.Vector3(0, rad * 0.16, 0));
+        debrisGroup.add(moss);
+      }
+    }
+
+    // Rocks scattered around
+    const rockGeo = new THREE.DodecahedronGeometry(0.65, 0);
+    for (let i = 0; i < 12; i++) {
+      const pt = pickPoint(8, 56);
+      const rock = new THREE.Mesh(rockGeo, rockMat);
+      const sx = 0.7 + rng() * 1.2;
+      const sy = 0.4 + rng() * 0.6;
+      const sz = 0.7 + rng() * 1.1;
+      rock.scale.set(sx, sy, sz);
+      rock.position.set(pt.x, sy * 0.22, pt.z);
+      rock.rotation.set(rng() * 3, rng() * 3, rng() * 3);
+      debrisGroup.add(rock);
+    }
+  }
+
+  // ---------- Rama, modelled rather than assembled ----------
+  // Stylised-real: segmented limbs with real taper, a face with brow, nose and jaw,
+  // matted locks in place of hair, bark cloth with folds, a recurve bow.
+  function buildRama(shadowGeo, shadowTex) {
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0x8a5c3e, roughness: 0.58, metalness: 0.0 });
+    const clothMat = new THREE.MeshStandardMaterial({ color: 0x8d6738, roughness: 0.96, metalness: 0.0 });
+    const clothDarkMat = new THREE.MeshStandardMaterial({ color: 0x8b6538, roughness: 0.97 });
+    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.82 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x1d1510, roughness: 0.88 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xb98a3c, roughness: 0.32, metalness: 0.85 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x4a2318, roughness: 0.55, metalness: 0.1 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x14100c, roughness: 0.3 });
+
+    ramaGroup = new THREE.Group();
+    ramaGroup.position.set(0, 0, 0);
+    scene.add(ramaGroup);
+
+    ramaShadow = new THREE.Mesh(shadowGeo, new THREE.MeshBasicMaterial({
+      map: shadowTex, transparent: true, opacity: 0.6, depthWrite: false
+    }));
+    ramaShadow.scale.set(1.5, 1, 1.5);
+    ramaShadow.position.y = 0.02;
+    ramaGroup.add(ramaShadow);
+
+    function capsule(r, len, mat) {
+      const g = new THREE.CapsuleGeometry(r, len, 4, 10);
+      g.translate(0, -len / 2 - r, 0);
+      return new THREE.Mesh(g, mat);
+    }
+
+    // ---- legs: hip pivot -> thigh -> knee pivot -> calf -> foot
+    function buildLeg(side) {
+      const hip = new THREE.Group();
+      hip.position.set(0.095 * side, 0.92, 0);
+      const thigh = capsule(0.072, 0.30, skinMat);
+      hip.add(thigh);
+      const knee = new THREE.Group();
+      knee.position.set(0, -0.42, 0);
+      const calf = capsule(0.058, 0.28, skinMat);
+      knee.add(calf);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.20), skinMat);
+      foot.position.set(0, -0.40, 0.05);
+      knee.add(foot);
+      hip.add(knee);
+      ramaGroup.add(hip);
+      return { hip, knee };
+    }
+    const legL = buildLeg(-1);
+    const legR = buildLeg(1);
+    ramaLeftLeg = legL.hip; ramaLeftShin = legL.knee;
+    ramaRightLeg = legR.hip; ramaRightShin = legR.knee;
+
+    // ---- torso
+    ramaTorsoGroup = new THREE.Group();
+    ramaTorsoGroup.position.y = 0.92;
+    ramaGroup.add(ramaTorsoGroup);
+
+    const pelvis = new THREE.Mesh(new THREE.CapsuleGeometry(0.108, 0.10, 4, 12), skinMat);
+    pelvis.position.y = 0.04;
+    ramaTorsoGroup.add(pelvis);
+
+    const abdomen = new THREE.Mesh(new THREE.CapsuleGeometry(0.104, 0.14, 4, 12), skinMat);
+    abdomen.position.y = 0.18;
+    ramaTorsoGroup.add(abdomen);
+
+    const chestGeo = new THREE.SphereGeometry(0.155, 16, 12);
+    chestGeo.scale(1.16, 1.10, 0.80);
+    const chest = new THREE.Mesh(chestGeo, skinMat);
+    chest.position.set(0, 0.40, 0.005);
+    ramaTorsoGroup.add(chest);
+
+    // pectorals and collarbones give the chest a readable form
+    for (const s of [-1, 1]) {
+      const pec = new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 10), skinMat);
+      pec.scale.set(1.05, 0.78, 0.62);
+      pec.position.set(0.075 * s, 0.42, 0.085);
+      ramaTorsoGroup.add(pec);
+      const clav = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.11, 3, 8), skinMat);
+      clav.rotation.z = Math.PI / 2;
+      clav.position.set(0.10 * s, 0.50, 0.05);
+      ramaTorsoGroup.add(clav);
+    }
+
+    // neck and head
+    const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.07, 3, 10), skinMat);
+    neck.position.y = 0.55;
+    ramaTorsoGroup.add(neck);
+
+    const headGeo = new THREE.SphereGeometry(0.105, 18, 14);
+    headGeo.scale(0.94, 1.10, 0.98);
+    const head = new THREE.Mesh(headGeo, skinMat);
+    head.position.set(0, 0.665, 0.008);
+    ramaTorsoGroup.add(head);
+
+    const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), skinMat);
+    jaw.scale.set(0.86, 0.62, 0.9);
+    jaw.position.set(0, 0.615, 0.035);
+    ramaTorsoGroup.add(jaw);
+
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.022, 0.045), skinMat);
+    brow.position.set(0, 0.700, 0.082);
+    ramaTorsoGroup.add(brow);
+
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.062, 4), skinMat);
+    nose.rotation.x = Math.PI * 0.52;
+    nose.position.set(0, 0.663, 0.104);
+    ramaTorsoGroup.add(nose);
+
+    for (const s of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0145, 8, 6), eyeMat);
+      eye.position.set(0.040 * s, 0.678, 0.090);
+      ramaTorsoGroup.add(eye);
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.020, 8, 6), skinMat);
+      ear.scale.set(0.5, 1.0, 0.8);
+      ear.position.set(0.098 * s, 0.663, 0.0);
+      ramaTorsoGroup.add(ear);
+    }
+
+    // matted locks: a cap plus strands falling to the shoulders, and a knot on top
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.108, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+    cap.position.set(0, 0.672, 0.0);
+    ramaTorsoGroup.add(cap);
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), hairMat);
+    knot.scale.set(1.0, 0.85, 1.0);
+    knot.position.set(0, 0.775, -0.01);
+    ramaTorsoGroup.add(knot);
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const len = 0.20 + (i % 3) * 0.045;
+      const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.012, len, 5), hairMat);
+      strand.position.set(Math.sin(a) * 0.095, 0.70 - len * 0.42, Math.cos(a) * 0.085 - 0.02);
+      strand.rotation.set(Math.cos(a) * 0.22, a, Math.sin(a) * 0.22);
+      ramaTorsoGroup.add(strand);
+    }
+
+    // bark-cloth dhoti: a flared skirt with vertical folds
+    const dhotiGeo = new THREE.CylinderGeometry(0.155, 0.265, 0.52, 20, 3, true);
+    const dp = dhotiGeo.attributes.position;
+    for (let i = 0; i < dp.count; i++) {
+      const x = dp.getX(i), y = dp.getY(i), z = dp.getZ(i);
+      const ang = Math.atan2(z, x);
+      const fold = 1 + Math.sin(ang * 9) * 0.035;
+      dp.setX(i, x * fold);
+      dp.setZ(i, z * fold);
+    }
+    dhotiGeo.computeVertexNormals();
+    const dhoti = new THREE.Mesh(dhotiGeo, clothMat);
+    dhoti.position.y = -0.16;
+    ramaTorsoGroup.add(dhoti);
+
+    const hem = new THREE.Mesh(new THREE.TorusGeometry(0.262, 0.016, 6, 24), clothDarkMat);
+    hem.rotation.x = Math.PI / 2;
+    hem.position.y = -0.42;
+    ramaTorsoGroup.add(hem);
+
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.020, 6, 22), leatherMat);
+    belt.rotation.x = Math.PI / 2;
+    belt.position.y = 0.10;
+    ramaTorsoGroup.add(belt);
+
+    // the bark strip across the chest, as a tube following a curve
+    const sashCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.13, 0.50, 0.02),
+      new THREE.Vector3(-0.03, 0.40, 0.13),
+      new THREE.Vector3(0.10, 0.26, 0.10),
+      new THREE.Vector3(0.15, 0.10, 0.02)
+    ]);
+    const sash = new THREE.Mesh(new THREE.TubeGeometry(sashCurve, 24, 0.026, 8, false), clothDarkMat);
+    ramaTorsoGroup.add(sash);
+
+    // ---- arms
+    function buildArm(side) {
+      const shoulder = new THREE.Group();
+      shoulder.position.set(0.185 * side, 0.475, 0);
+      const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), skinMat);
+      deltoid.scale.set(1.0, 0.95, 0.95);
+      shoulder.add(deltoid);
+      const upper = capsule(0.046, 0.20, skinMat);
+      shoulder.add(upper);
+      const elbow = new THREE.Group();
+      elbow.position.set(0, -0.29, 0);
+      const fore = capsule(0.040, 0.19, skinMat);
+      elbow.add(fore);
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.085, 0.035), skinMat);
+      hand.position.set(0, -0.255, 0);
+      elbow.add(hand);
+      shoulder.add(elbow);
+      ramaTorsoGroup.add(shoulder);
+      return { shoulder, elbow, hand };
+    }
+    const armL = buildArm(-1);
+    const armR = buildArm(1);
+    ramaLeftArm = armL.shoulder;
+    ramaRightArm = armR.shoulder;
+    ramaElbowL = armL.elbow;
+    ramaElbowR = armR.elbow;
+
+    // leather bracer on the left forearm
+    const bracer = new THREE.Mesh(new THREE.CylinderGeometry(0.049, 0.045, 0.13, 10), leatherMat);
+    bracer.position.set(0, -0.13, 0);
+    armL.elbow.add(bracer);
+
+    // quiver on the back
+    const quiver = new THREE.Group();
+    quiver.position.set(0.10, 0.30, -0.13);
+    quiver.rotation.set(0.22, 0, -0.42);
+    const quiverBody = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.045, 0.42, 10), leatherMat);
+    quiver.add(quiverBody);
+    for (let i = 0; i < 5; i++) {
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.30, 4), woodMat);
+      sh.position.set((i - 2) * 0.018, 0.28, (i % 2) * 0.012);
+      quiver.add(sh);
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.05, 4), clothDarkMat);
+      fl.position.set((i - 2) * 0.018, 0.44, (i % 2) * 0.012);
+      quiver.add(fl);
+    }
+    ramaTorsoGroup.add(quiver);
+
+    // ---- the bow, in the left hand
+    const bowGroup = new THREE.Group();
+    const bowCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.52, 0),
+      new THREE.Vector3(0, -0.34, -0.11),
+      new THREE.Vector3(0, -0.12, -0.14),
+      new THREE.Vector3(0, 0.0, -0.10),
+      new THREE.Vector3(0, 0.12, -0.14),
+      new THREE.Vector3(0, 0.34, -0.11),
+      new THREE.Vector3(0, 0.52, 0)
+    ]);
+    const bowMesh = new THREE.Mesh(new THREE.TubeGeometry(bowCurve, 32, 0.018, 6, false), woodMat);
+    bowGroup.add(bowMesh);
+    for (const y of [-0.34, 0, 0.34]) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.008, 6, 12), goldMat);
+      band.rotation.x = Math.PI / 2;
+      band.position.set(0, y, -0.125);
+      bowGroup.add(band);
+    }
+    const stringGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, 0.52, 0), new THREE.Vector3(0, 0, -0.02), new THREE.Vector3(0, -0.52, 0)
+    ]);
+    bowGroup.add(new THREE.Line(stringGeo, new THREE.LineBasicMaterial({ color: 0xe6dcc8 })));
+    bowGroup.position.set(0, -0.24, 0.02);
+    bowGroup.rotation.set(0, 0, 0.06);
+    armL.elbow.add(bowGroup);
+    ramaBowSmall = bowGroup;
+
+    // resting pose: bow arm out, drawing arm bent
+    ramaLeftArm.rotation.set(-1.28, 0.15, 0.30);
+    ramaLeftArm.rotation.order = 'YXZ';
+    ramaRightArm.rotation.set(-0.55, -0.2, -0.45);
+
+    // ---- hero rig: full-size bow held out front, arrow nocked and drawn to the cheek
+    heroRig = new THREE.Group();
+    heroRig.position.set(-0.75, 0.60, 0.0);
+    heroRig.rotation.y = -Math.PI / 2;
+    heroRig.scale.setScalar(0.85);
+    heroRig.visible = false;
+    const hBow = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.62, 0),
+      new THREE.Vector3(0, -0.40, -0.15),
+      new THREE.Vector3(0, -0.16, -0.20),
+      new THREE.Vector3(0, 0.00, -0.14),
+      new THREE.Vector3(0, 0.16, -0.20),
+      new THREE.Vector3(0, 0.40, -0.15),
+      new THREE.Vector3(0, 0.62, 0)
+    ]);
+    // warm wood, thin limbs: seen from behind it used to read as two dark wings
+    const bowWood = new THREE.MeshStandardMaterial({ color: 0x9c6a34, roughness: 0.62, metalness: 0.05 });
+    // The limbs were modelled in the YZ plane, so with the shot on +Z the bow's plane held
+    // the arrow and the bow read as a star from the front. The shell turns the whole bow into
+    // the XY plane: string along Y, limbs curving in X, plane normal on the shot.
+    const bowShell = new THREE.Group();
+    bowShell.rotation.y = -Math.PI / 2;
+    heroRig.add(bowShell);
+    heroRig.userData.bowShell = bowShell;
+    bowShell.add(new THREE.Mesh(new THREE.TubeGeometry(hBow, 40, 0.015, 6, false), bowWood));
+    // riser: a thicker centre section the hand actually grips
+    const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.30, 8), bowWood);
+    riser.position.set(0, 0, -0.135);
+    bowShell.add(riser);
+    for (const y of [-0.42, 0, 0.42]) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.010, 6, 12), goldMat);
+      band.rotation.x = Math.PI / 2;
+      band.position.set(0, y, -0.17);
+      bowShell.add(band);
+    }
+    // nock tips at both ends of the limbs, so the string has somewhere to sit
+    for (const sg of [-1, 1]) {
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.020, 0.05, 6), goldMat);
+      tip.position.set(0, sg * 0.635, 0);
+      tip.rotation.z = sg > 0 ? 0 : Math.PI;
+      bowShell.add(tip);
+    }
+    // grip wrap
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.20, 10), leatherMat);
+    grip.position.set(0, 0, -0.145);
+    bowShell.add(grip);
+    // drawn string, pulled to the nock
+    const nock = new THREE.Vector3(0, 0.02, 0.50);
+    const stringPts = [];
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12;
+      stringPts.push(new THREE.Vector3(0, 0.62 - 1.24 * t, 0).lerp(nock, Math.sin(Math.PI * t) * 1.0));
+    }
+    const stringLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(stringPts),
+      new THREE.LineBasicMaterial({ color: 0xf0e6d2 }));
+    heroRig.add(stringLine);
+    heroRig.userData.stringLine = stringLine;
+    // the arrow: shaft, iron head, fletching
+    const arrow = new THREE.Group();
+    arrow.position.set(0, 0.02, 0.20);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1.18, 6), woodMat);
+    shaft.rotation.x = Math.PI / 2;
+    shaft.position.z = -0.29;
+    arrow.add(shaft);
+    const arrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.13, 4), new THREE.MeshStandardMaterial({ color: 0x9a978f, roughness: 0.3, metalness: 0.85 }));
+    arrowHead.rotation.x = -Math.PI / 2;
+    arrowHead.position.z = -0.92;
+    arrow.add(arrowHead);
+    for (let f = 0; f < 3; f++) {
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.034, 0.062), new THREE.MeshStandardMaterial({ color: 0x6e6252, roughness: 0.95, side: THREE.DoubleSide }));
+      fl.position.set(0, 0, 0.24);
+      fl.rotation.z = (f / 3) * Math.PI * 2;
+      fl.translateY(0.045);
+      arrow.add(fl);
+    }
+    heroRig.add(arrow);
+    heroRig.userData.arrow = arrow;
+    ramaTorsoGroup.add(heroRig);
+  }
+
+  // ---------- Rakshasa soldier, from the rigged model ----------
+  // One skinned mesh per rakshasa, cloned from the template with its own skeleton and its
+  // own material (the fade on death is per creature). Geometry and textures are shared.
+  function buildEnemyPool(shadowGeo, shadowTex) {
+    for (let i = 0; i < MAX_ALIVE_ENEMIES; i++) {
+      const root = new THREE.Group();
+      root.visible = false;
+      scene.add(root);
+
+      const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.6, depthWrite: false });
+      const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+      shadowMesh.scale.set(2.1, 1, 2.1);
+      shadowMesh.position.y = 0.03;
+      root.add(shadowMesh);
+
+      const bodyPivot = new THREE.Group();
+      root.add(bodyPivot);
+
+      let rig = null, mat = null;
+      if (rakTemplate) {
+        const clone = skeletonClone(rakTemplate);
+        rig = new Rig(clone, { height: 2.02 });
+        bodyPivot.add(rig.holder);
+        // one material per creature, so the death fade is independent
+        clone.traverse((o) => {
+          if (!o.isMesh) return;
+          o.material = o.material.clone();
+          o.material.transparent = true;
+          o.material.opacity = 1;
+          if (!mat) mat = o.material;
+        });
+      }
+
+      enemyPool.push({
+        active: false, dying: false, deathTimer: 0, toppleDir: 1,
+        x: 0, z: 0, speed: 3.0, walkPhase: Math.random() * 6.28,
+        attackCd: 0, swingAnim: 0, windUp: 0, wind01: 0, thrust01: 0, speed01: 0,
+        root, bodyPivot, rig, mat,
+        kilt: rig ? prepareKilt(rig) : null,
+        shadowMesh, shadowMat,
+        fadeMats: { shadow: shadowMat }
+      });
+    }
+  }
+
+  // One place that decides what a rakshasa's surfaces look like: assign the material set,
+  // put the sheet's hide and iron on it, then hand it to celify so the drawn mesh carries
+  // the map. Called on every spawn and every death, so no order of boot can leave them bare.
+  function paintEnemyMaterials(e, useFade) {
+    // the model carries its own albedo and iron from the sheets; nothing to repaint
+  }
+
+  function setEnemyMaterials(e, useFade) {
+    if (!e.mat) return;
+    e.mat.transparent = true;
+    e.mat.opacity = useFade ? (e.mat.opacity === undefined ? 1 : e.mat.opacity) : 1;
+    if (!useFade) e.mat.emissive && e.mat.emissive.setHex(0x000000);
+  }
+
+  function buildArrowPool() {
+    const shaftGeo = new THREE.CylinderGeometry(0.013, 0.013, 0.72, 5);
+    shaftGeo.rotateX(Math.PI / 2);
+    const tipGeo = new THREE.ConeGeometry(0.032, 0.12, 6);
+    tipGeo.rotateX(Math.PI / 2);
+    tipGeo.translate(0, 0, 0.41);
+
+    const shaftMat = new THREE.MeshStandardMaterial({ color: 0x8f6e48, roughness: 0.7 });
+    const tipMat = new THREE.MeshBasicMaterial({ color: 0xe2b862 });
+
+    for (let i = 0; i < 32; i++) {
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(shaftGeo, shaftMat));
+      g.add(new THREE.Mesh(tipGeo, tipMat));
+      g.visible = false;
+      scene.add(g);
+      arrowPool.push({
+        active: false,
+        x: 0,
+        y: 1.25,
+        z: 0,
+        vx: 0,
+        vz: 0,
+        life: 0,
+        mesh: g
+      });
+    }
+  }
+
+  function buildParticlePool() {
+    const pGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+    const ashMat = new THREE.MeshBasicMaterial({ color: 0x5c5045, transparent: true, opacity: 1 });
+    const emberMat = new THREE.MeshBasicMaterial({ color: PAL.rakEyes, transparent: true, opacity: 1 });
+    const hotEmberMat = new THREE.MeshBasicMaterial({ color: 0xffc66d, transparent: true, opacity: 1 });
+
+    for (let i = 0; i < 260; i++) {
+      const isEmber = (i % 2) === 0;
+      const mat = isEmber ? (i % 4 === 0 ? hotEmberMat : emberMat) : ashMat;
+      // Note: each particle scales down to 0 so shared opaque-or-translucent material works cleanly without per-particle material!
+      const mesh = new THREE.Mesh(pGeo, mat);
+      mesh.visible = false;
+      scene.add(mesh);
+      particlePool.push({
+        active: false,
+        x: 0,
+        y: 0,
+        z: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        life: 0,
+        maxLife: 0.6,
+        baseScale: 1,
+        mesh
+      });
+    }
+  }
+
+  function spawnParticleBurst(x, y, z, count, speedMin, speedMax, emberOnly) {
+    let spawned = 0;
+    for (let i = 0; i < particlePool.length && spawned < count; i++) {
+      const p = particlePool[i];
+      if (p.active) continue;
+      if (emberOnly && (i % 2) !== 0) continue;
+      p.active = true;
+      const ang = Math.random() * Math.PI * 2;
+      const spd = speedMin + Math.random() * (speedMax - speedMin);
+      p.x = x + (Math.random() - 0.5) * 0.4;
+      p.y = y + Math.random() * 0.5;
+      p.z = z + (Math.random() - 0.5) * 0.4;
+      p.vx = Math.cos(ang) * spd;
+      p.vy = 2.0 + Math.random() * 4.2;
+      p.vz = Math.sin(ang) * spd;
+      p.maxLife = 0.42 + Math.random() * 0.36;
+      p.life = p.maxLife;
+      p.baseScale = 0.6 + Math.random() * 0.9;
+      p.mesh.position.set(p.x, p.y, p.z);
+      p.mesh.scale.setScalar(p.baseScale);
+      p.mesh.visible = true;
+      spawned++;
+    }
+  }
+
+  // Wave & Enemy Management
+  function showWaveBanner(waveNum) {
+    waveBannerEl.textContent = 'WAVE ' + toRoman(waveNum);
+    waveBannerEl.classList.add('show');
+    waveBannerTimer = 2.0;
+  }
+
+  function getWaveSize(w) {
+    if (w <= WAVE_COUNTS.length) return WAVE_COUNTS[w - 1];
+    return 24;
+  }
+
+  let spawnAngle = Math.random() * Math.PI * 2;
+  function spawnOneEnemy() {
+    for (let i = 0; i < enemyPool.length; i++) {
+      const e = enemyPool[i];
+      if (e.active) continue;
+      // All the way round him, on a golden-angle spiral so they close in from every side
+      // instead of queueing in front of the camera.
+      spawnAngle += 2.399963;
+      const ang = spawnAngle + (Math.random() - 0.5) * 0.7;
+      const dist = 7.4 + Math.random() * 1.4;
+      e.x = ramaPos.x + Math.cos(ang) * dist;
+      e.z = ramaPos.z + Math.sin(ang) * dist;
+      const er = Math.hypot(e.x, e.z);
+      if (er > PLAY_RADIUS - 1.0) { e.x = (e.x / er) * (PLAY_RADIUS - 1.0); e.z = (e.z / er) * (PLAY_RADIUS - 1.0); }
+      e.active = true;
+      e.dying = false;
+      e.deathTimer = 0;
+      e.toppleDir = Math.random() < 0.5 ? 1 : -1;
+      e.speed = 2.75 + Math.min(0.9, wave * 0.08) + (Math.random() - 0.5) * 0.35;
+      e.walkPhase = Math.random() * Math.PI * 2;
+      e.attackCd = 0.35 + Math.random() * 0.3;
+      e.swingAnim = 0;
+      e.windUp = 0;
+      if (e.mat) e.mat.opacity = 1;
+      setEnemyMaterials(e, false);
+      e.bodyPivot.rotation.set(0, 0, 0);
+      e.bodyPivot.position.y = 0;
+      e.root.position.set(e.x, 0, e.z);
+      e.root.rotation.y = Math.atan2(-(ramaPos.x - e.x), -(ramaPos.z - e.z));
+      e.root.scale.setScalar(0.92 + Math.random() * 0.24);
+      e.root.visible = true;
+      aliveCount++;
+      return true;
+    }
+    return false;
+  }
+
+  function startNextWave() {
+    wave++;
+    pendingWaveSpawns += getWaveSize(wave);
+    showWaveBanner(wave);
+    flushPendingSpawns();
+  }
+
+  function flushPendingSpawns() {
+    while (pendingWaveSpawns > 0 && aliveCount < MAX_ALIVE_ENEMIES) {
+      if (!spawnOneEnemy()) break;
+      pendingWaveSpawns--;
+    }
+  }
+
+  function killEnemy(e) {
+    if (!e.active || e.dying) return;
+    e.dying = true;
+    e.deathTimer = DEATH_FADE_DURATION;
+    aliveCount = Math.max(0, aliveCount - 1);
+    kills++;
+    killNumEl.textContent = String(kills);
+
+    setEnemyMaterials(e, true);
+    if (e.mat) e.mat.opacity = 1;
+    e.fadeMats.shadow.opacity = 0.62;
+
+    spawnParticleBurst(e.x, 1.0, e.z, 12, 1.8, 5.5, false);
+    flushPendingSpawns();
+  }
+
+  function fireArrowAt(target) {
+    for (let i = 0; i < arrowPool.length; i++) {
+      const a = arrowPool[i];
+      if (a.active) continue;
+      const dx = target.x - ramaPos.x;
+      const dz = target.z - ramaPos.z;
+      const len = Math.hypot(dx, dz) || 1;
+      a.active = true;
+      a.x = ramaPos.x + (dx / len) * 0.45;
+      a.y = 1.25;
+      a.z = ramaPos.z + (dz / len) * 0.45;
+      a.vx = (dx / len) * ARROW_SPEED;
+      a.vz = (dz / len) * ARROW_SPEED;
+      a.life = 1.1;
+      a.mesh.position.set(a.x, a.y, a.z);
+      a.mesh.lookAt(target.x, 1.22, target.z);
+      a.mesh.visible = true;
+      ramaDrawAnim = 0.22;
+      audioRelease();
+      return;
+    }
+  }
+
+  function activateAgni() {
+    if (mode !== 'playing' || astraCooldown > 0) return;
+    astraCooldown = AGNI_COOLDOWN;
+    agniActive = true;
+    agniTimer = 0;
+    agniOriginX = ramaPos.x;
+    agniOriginZ = ramaPos.z;
+    agniRingMesh.position.set(agniOriginX, 0.16, agniOriginZ);
+    agniRingMesh.scale.setScalar(0.4);
+    agniRingMesh.visible = true;
+    agniGlowMesh.position.set(agniOriginX, 0.36, agniOriginZ);
+    agniGlowMesh.scale.setScalar(0.4);
+    agniGlowMesh.visible = true;
+    agniLight.position.set(agniOriginX, 2.2, agniOriginZ);
+    agniLight.intensity = 5.5;
+    spawnParticleBurst(agniOriginX, 0.6, agniOriginZ, 34, 4.5, 11.5, true);
+    updateAgniUi();
+  }
+
+  function updateAgniUi() {
+    if (astraCooldown <= 0) {
+      agniBtn.classList.remove('cooldown');
+      agniBtn.classList.add('ready');
+      agniSweep.style.background = 'none';
+    } else {
+      agniBtn.classList.remove('ready');
+      agniBtn.classList.add('cooldown');
+      const frac = Math.min(1, Math.max(0, astraCooldown / AGNI_COOLDOWN));
+      const deg = (frac * 360).toFixed(1);
+      agniSweep.style.background = `conic-gradient(rgba(8, 9, 8, 0.84) 0deg ${deg}deg, rgba(185, 138, 60, 0.18) ${deg}deg 360deg)`;
+      agniCdEl.textContent = String(Math.ceil(astraCooldown));
+    }
+  }
+
+  function updateHpUi() {
+    const clamped = Math.max(0, Math.round(hp));
+    hpTextEl.textContent = String(clamped);
+    hpFillEl.style.width = clamped + '%';
+  }
+
+  function resetMatchState() {
+    kills = 0;
+    hp = 100;
+    wave = 0;
+    aliveCount = 0;
+    pendingWaveSpawns = 0;
+    waveBannerTimer = 0;
+    nextWaveDelay = 0;
+    fireCooldown = 0.2;
+    astraCooldown = 0;
+    agniActive = false;
+    agniTimer = 0;
+    ramaDrawAnim = 0;
+    damageFlashTimer = 0;
+
+    ramaPos.set(0, 0, 0);
+    ramaFacing = 0;
+    ramaWalkPhase = 0;
+    ramaGroup.position.set(0, 0, 0);
+    ramaGroup.rotation.y = 0;
+    camTarget.set(-0.4, 1.25, -10.0);
+    camera.position.set(2.2, 5.1, 8.7);
+    camera.lookAt(camTarget);
+
+    agniRingMesh.visible = false;
+    agniGlowMesh.visible = false;
+    agniLight.intensity = 0;
+    waveBannerEl.classList.remove('show');
+    damageVignette.style.opacity = '0';
+
+    for (let i = 0; i < enemyPool.length; i++) {
+      enemyPool[i].active = false;
+      enemyPool[i].dying = false;
+      enemyPool[i].root.visible = false;
+    }
+    for (let i = 0; i < arrowPool.length; i++) {
+      arrowPool[i].active = false;
+      arrowPool[i].mesh.visible = false;
+    }
+    for (let i = 0; i < particlePool.length; i++) {
+      particlePool[i].active = false;
+      particlePool[i].mesh.visible = false;
+    }
+
+    killNumEl.textContent = '0';
+    updateHpUi();
+    updateAgniUi();
+  }
+
+  function beginPlay() {
+    document.body.classList.remove('hero-mode');
+    // hero() narrows the lens to 36 for the tableau still; play needs the scene's 58
+    camera.fov = 58;
+    camera.updateProjectionMatrix();
+    // hero() twists the torso to show the bow to the orbit camera; in play he aims straight
+    // down the camera's forward, so that twist has to go or he shoots across his own body.
+    ramaTorsoGroup.rotation.y = 0;
+    ramaTorsoGroup.rotation.z = 0;
+    resetMatchState();
+    audioStart();
+    useRamaModel();
+    if (ramaModel) {
+      ramaModel.position.set(0, 0, 0);
+      ramaModel.rotation.set(0, 0.15, 0);
+      ramaModel.visible = true;
+    }
+    mode = 'playing';
+    titleScreen.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    hudEl.classList.remove('hidden');
+    startNextWave();
+  }
+
+  function triggerGameOver() {
+    mode = 'gameover';
+    clearStick();
+    finalKillsEl.textContent = String(kills);
+    gameOverOverlay.classList.remove('hidden');
+  }
+
+  // Input handling (Virtual Stick via Pointer Events + Keyboard)
+  const keys = Object.create(null);
+  let stickPointerId = null;
+  let stickOriginX = 0;
+  let stickOriginY = 0;
+  let stickVecX = 0;
+  let stickVecY = 0;
+  const STICK_MAX_DIST = 44;
+
+  // ---- third-person control state ----
+  let camYaw = 0;            // where the camera looks, in radians; Rama aims along it
+  let camPitch = 0.06;
+  let aimHeld = false;
+  let pointerLocked = false;
+  let dragLook = false;
+  let hintTimer = 6.5;
+  const controlsHintEl = document.getElementById('controlsHint');
+
+  function aimDirX() { return -Math.sin(camYaw); }
+  function aimDirZ() { return -Math.cos(camYaw); }
+
+  // Hold to draw, release to loose, into the aim cone rather than at whatever is nearest.
+  function loosedArrow() {
+    const ax = aimDirX(), az = aimDirZ();
+    let best = null, bestScore = Infinity;
+    for (const e of enemyPool) {
+      if (!e || !e.active || e.dying) continue;
+      const dx = e.x - ramaPos.x, dz = e.z - ramaPos.z;
+      const d = Math.hypot(dx, dz);
+      if (d > FIRE_RANGE || d < 0.001) continue;
+      const dot = (dx / d) * ax + (dz / d) * az;
+      if (dot < 0.93) continue;                 // outside the aim cone
+      const score = d * (2 - dot);
+      if (score < bestScore) { bestScore = score; best = e; }
+    }
+    ramaDrawAnim = 0.16;
+    audioRelease();
+    audioFlight();
+    if (best) fireArrowAt(best);
+  }
+
+  // the renderer is created later in the module, so the canvas is resolved on first use
+  let canvasEl = null;
+  const getCanvas = () => (canvasEl || (canvasEl = document.querySelector('canvas')));
+  document.addEventListener('click', (e) => {
+    const cv = getCanvas();
+    if (!cv || mode !== 'playing' || pointerLocked || e.target !== cv) return;
+    try { cv.requestPointerLock(); } catch (err) { /* look falls back to drag */ }
+  });
+  document.addEventListener('pointerlockchange', () => {
+    pointerLocked = document.pointerLockElement === getCanvas();
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (mode !== 'playing') return;
+    if (!pointerLocked && !dragLook) return;
+    camYaw -= e.movementX * 0.0024;
+    camPitch = Math.max(-0.30, Math.min(0.42, camPitch + e.movementY * 0.0015));
+  });
+  window.addEventListener('mousedown', (e) => {
+    if (mode !== 'playing' || e.button !== 0) return;
+    if (!pointerLocked) { dragLook = true; return; }   // first click grabs the cursor
+    aimHeld = true;
+  });
+  window.addEventListener('mouseup', (e) => {
+    if (e.button !== 0) return;
+    dragLook = false;
+    if (mode === 'playing' && aimHeld) { aimHeld = false; loosedArrow(); }
+  });
+
+  function clearStick() {
+    stickPointerId = null;
+    stickVecX = 0;
+    stickVecY = 0;
+    stickBaseEl.style.display = 'none';
+    stickKnobEl.style.transform = 'translate(0px, 0px)';
+  }
+
+  window.addEventListener('pointerdown', (e) => {
+    if (mode !== 'playing') return;
+    if (e.pointerType === 'mouse') return; // Mouse does nothing during play
+    if (e.target === agniBtn || agniBtn.contains(e.target)) return;
+    if (stickPointerId !== null) return;
+    if (e.clientX <= window.innerWidth * 0.6) {
+      stickPointerId = e.pointerId;
+      stickOriginX = e.clientX;
+      stickOriginY = e.clientY;
+      stickVecX = 0;
+      stickVecY = 0;
+      stickBaseEl.style.left = stickOriginX + 'px';
+      stickBaseEl.style.top = stickOriginY + 'px';
+      stickBaseEl.style.display = 'block';
+      stickKnobEl.style.transform = 'translate(0px, 0px)';
+    }
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== stickPointerId) return;
+    const dx = e.clientX - stickOriginX;
+    const dy = e.clientY - stickOriginY;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(dist, STICK_MAX_DIST);
+    if (dist > 4) {
+      const nx = dx / dist;
+      const ny = dy / dist;
+      const mag = clamped / STICK_MAX_DIST;
+      stickVecX = nx * mag;
+      stickVecY = ny * mag;
+      stickKnobEl.style.transform = `translate(${nx * clamped}px, ${ny * clamped}px)`;
+    } else {
+      stickVecX = 0;
+      stickVecY = 0;
+      stickKnobEl.style.transform = 'translate(0px, 0px)';
+    }
+  });
+
+  function onPointerRelease(e) {
+    if (e.pointerId === stickPointerId) clearStick();
+  }
+  window.addEventListener('pointerup', onPointerRelease);
+  window.addEventListener('pointercancel', onPointerRelease);
+  window.addEventListener('blur', () => {
+    clearStick();
+    for (const k in keys) keys[k] = false;
+  });
+
+  agniBtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    activateAgni();
+  });
+
+  titleScreen.addEventListener('click', () => {
+    if (mode === 'title') beginPlay();
+  });
+  gameOverOverlay.addEventListener('click', () => {
+    if (mode === 'gameover') beginPlay();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    keys[code] = true;
+    if (code === 'Space') {
+      if (mode === 'playing') { e.preventDefault(); aimHeld = true; }
+    } else if (code === 'KeyJ') {
+      if (mode === 'playing') { e.preventDefault(); activateAgni(); }
+    } else if (code === 'KeyP') {
+      if (mode === 'playing') {
+        mode = 'paused';
+        clearStick();
+        pauseOverlay.classList.remove('hidden');
+      } else if (mode === 'paused') {
+        mode = 'playing';
+        pauseOverlay.classList.add('hidden');
+      }
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+    if (e.code === 'Space' && aimHeld) { aimHeld = false; if (mode === 'playing') loosedArrow(); }
+  });
+
+  // Prevent browser gestures / scrolling
+  document.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+  }, { passive: false });
+
+  function onResize() {
+    if (!renderer || !camera) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    if (composer) composer.setSize(w, h);
+    if (bloomPass) bloomPass.setSize(w, h);
+  }
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', () => setTimeout(onResize, 120));
+
+  // Main update loop
+  let prevTime = 0;
+
+  function animate(now) {
+    if (api.proof && api.proof.frozen) { requestAnimationFrame(animate); return; }
+    requestAnimationFrame(animate);
+
+    const tsec = now * 0.001;
+
+    // a light shaft seen from inside blows out to a white blob: hide the ones we are standing in
+    if (!window.__shafts) { window.__shafts = []; scene.traverse((o) => { if (o.userData && o.userData.shaft) window.__shafts.push(o); }); }
+    // measured across the ground: a shaft is a tall plane, so its centre is always metres
+    // above the camera and a 3D distance test never fires. Hide the ones we stand under.
+    for (const sh of window.__shafts) {
+      const dx = sh.position.x - camera.position.x, dz = sh.position.z - camera.position.z;
+      sh.visible = Math.sqrt(dx * dx + dz * dz) > (sh.userData.shaftR || 3.5);
+    }
+    // one gust every ~5 s, building and dying, with a slow second swell under it
+    const gust = Math.pow(0.5 + 0.5 * Math.sin(tsec * 1.24 - 1.2), 2.4) * 0.85
+               + 0.15 * (0.5 + 0.5 * Math.sin(tsec * 0.37));
+    WIND.gust = gust; WIND.t = tsec;
+    if (api) api.windGust = gust;
+    for (const u of windUniforms) u.value = tsec;
+    for (const u of gustUniforms) u.value = gust;
+    if (leafSystem) {
+      const lp = leafSystem.pos;
+      for (let i = 0; i < leafSystem.N; i++) {
+        const k = i * 3;
+        lp[k] += Math.sin(tsec * 0.9 + leafSystem.ph[i]) * 0.006 + 0.004 + 0.022 * gust;
+        lp[k + 1] -= 0.006 + Math.sin(tsec + leafSystem.ph[i]) * 0.002 + 0.009 * gust;
+        lp[k + 2] += Math.cos(tsec * 0.7 + leafSystem.ph[i]) * 0.005 - 0.013 * gust;
+        if (lp[k + 1] < 0.15) { lp[k + 1] = 7.5 + Math.random() * 1.5; }
+      }
+      leafSystem.pts.geometry.attributes.position.needsUpdate = true;
+    }
+
+    if (!prevTime) prevTime = now;
+    const rawDt = (now - prevTime) * 0.001;
+    prevTime = now;
+    const dt = Math.min(0.05, Math.max(0.0001, rawDt));
+
+    fpsFrames++;
+    fpsAccum += rawDt;
+    fpsWinFrames++;
+    fpsWinTime += rawDt;
+    if (fpsWinTime >= 1.0) {
+      fpsWindow = fpsWinFrames / fpsWinTime;   // average over the last second
+      fpsWinFrames = 0;
+      fpsWinTime = 0;
+      if (fpsReadoutEl) fpsReadoutEl.textContent = fpsWindow.toFixed(1) + ' fps';
+    }
+    if (fpsAccum >= 0.4) {
+      fps = fpsFrames / fpsAccum;
+      fpsFrames = 0;
+      fpsAccum = 0;
+    }
+
+    if (mode === 'hero' && ramaModel) {
+      heroClock = tsec;
+      drawPhase = Math.min(1, Math.max(0, (tsec % 3.2) / 1.4));
+      poseArcher(drawPhase);
+      audioUpdate(tsec % 3.2, drawPhase);
+    } else if (mode === 'playing') {
+      updatePlaying(dt);
+    } else if (mode === 'title') {
+      // Gentle idle breathing bob on title screen backdrop
+      ramaIdleTime += dt;
+      ramaTorsoGroup.position.y = 0.92 + Math.sin(ramaIdleTime * 2.1) * 0.014;
+    }
+
+    if (gradeShader) gradeShader.uniforms.uTime.value = now * 0.001;
+    renderer.info.reset();
+    if (composer) composer.render(); else renderer.render(scene, camera);
+    api.draws_ = renderer.info.render.calls;
+    api.tris_ = renderer.info.render.triangles;
+
+    if (!firstFrameLogged) {
+      firstFrameLogged = true;
+      api.ready = true;
+      if (location.hash.indexOf('hero') >= 0) setTimeout(() => { hero(); beginPlay(); }, 60);
+      console.log('janasthana3d ready');
+    }
+  }
+
+  // Footfall: a dust puff at his feet and a scuff to go with it, so walking has weight.
+  let dustPool = null, lastStepIdx = 0, brushCd = 0;
+  function spawnDust(x, z) {
+    if (!dustPool) {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const g2 = c.getContext('2d');
+      const rg = g2.createRadialGradient(32, 32, 2, 32, 32, 30);
+      rg.addColorStop(0, 'rgba(216,202,178,0.85)');
+      rg.addColorStop(0.5, 'rgba(198,184,160,0.34)');
+      rg.addColorStop(1, 'rgba(182,168,146,0)');
+      g2.fillStyle = rg; g2.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c);
+      dustPool = [];
+      for (let i = 0; i < 10; i++) {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0 }));
+        sp.visible = false; sp.userData.life = 0;
+        scene.add(sp); dustPool.push(sp);
+      }
+    }
+    const sp = dustPool.find((d) => !d.visible) || dustPool[0];
+    sp.visible = true; sp.userData.life = 0.55;
+    sp.position.set(x, 0.10, z);
+    sp.scale.set(0.30, 0.24, 1);
+    sp.material.opacity = 0.5;
+    audioStep();
+  }
+  function updateDust(dt) {
+    if (!dustPool) return;
+    for (const sp of dustPool) {
+      if (!sp.visible) continue;
+      sp.userData.life -= dt;
+      if (sp.userData.life <= 0) { sp.visible = false; sp.material.opacity = 0; continue; }
+      const k = 1 - sp.userData.life / 0.55;
+      sp.scale.set(0.30 + 0.85 * k, 0.22 + 0.30 * k, 1);
+      sp.material.opacity = 0.5 * (1 - k) * (1 - k);
+      sp.position.y = 0.10 + 0.10 * k;
+    }
+  }
+
+  function updatePlaying(dt) {
+    // Wave banner timer
+    if (waveBannerTimer > 0) {
+      waveBannerTimer -= dt;
+      if (waveBannerTimer <= 0) {
+        waveBannerEl.classList.remove('show');
+      }
+    }
+
+    if (aimHeld && ramaDrawAnim < 0.30) ramaDrawAnim = 0.30;
+    if (hintTimer > 0) {
+      hintTimer -= dt;
+      if (hintTimer <= 0 && controlsHintEl) controlsHintEl.classList.add('faded');
+    }
+
+    // Damage vignette fade
+    if (damageFlashTimer > 0) {
+      damageFlashTimer -= dt;
+      damageVignette.style.opacity = String(Math.max(0, damageFlashTimer / 0.28));
+    }
+
+    // Movement input, relative to where the camera is looking
+    let fwd = -stickVecY, side = stickVecX;
+    if (keys.KeyW || keys.ArrowUp) fwd += 1;
+    if (keys.KeyS || keys.ArrowDown) fwd -= 1;
+    if (keys.KeyD || keys.ArrowRight) side += 1;
+    if (keys.KeyA || keys.ArrowLeft) side -= 1;
+    const ax = aimDirX(), az = aimDirZ();
+    let moveX = ax * fwd - az * side;
+    let moveZ = az * fwd + ax * side;
+
+    const inputLen = Math.hypot(moveX, moveZ);
+    const isMoving = inputLen > 0.08;
+    if (isMoving) {
+      const scale = Math.min(1, inputLen) / inputLen;
+      const vx = moveX * scale * RAMA_SPEED;
+      const vz = moveZ * scale * RAMA_SPEED;
+      ramaPos.x += vx * dt;
+      ramaPos.z += vz * dt;
+
+      // The thicket stops him: it gives a little under the first step, then holds.
+      const rDist = Math.hypot(ramaPos.x, ramaPos.z);
+      if (rDist > PLAY_RADIUS) {
+        const back = Math.min(0.9, rDist - PLAY_RADIUS);
+        ramaPos.x = (ramaPos.x / rDist) * (PLAY_RADIUS + back * 0.22);
+        ramaPos.z = (ramaPos.z / rDist) * (PLAY_RADIUS + back * 0.22);
+        if (brushCd <= 0) { brushCd = 0.45; spawnDust(ramaPos.x, ramaPos.z); }
+      }
+
+      // Smooth turn to heading (local -Z forward)
+      const targetAngle = Math.atan2(-vx, -vz);
+      let diff = targetAngle - ramaFacing;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      ramaFacing += diff * Math.min(1, dt * 14);
+      ramaGroup.rotation.y = ramaFacing;
+
+      // Walk cycle: the stride is written onto the skeleton further down; here it only
+      // advances the phase and kicks dust at each footfall.
+      ramaWalkPhase += dt * 11.5;
+      const stepIdx = Math.floor(ramaWalkPhase / Math.PI);
+      if (stepIdx !== lastStepIdx) { lastStepIdx = stepIdx; spawnDust(ramaPos.x, ramaPos.z); }
+      ramaSpeed01 += (1 - ramaSpeed01) * Math.min(1, dt * 6);
+    } else {
+      ramaIdleTime += dt;
+      ramaSpeed01 += (0 - ramaSpeed01) * Math.min(1, dt * 6);
+    }
+
+    if (ramaDrawAnim > 0) ramaDrawAnim -= dt;
+    frameParity ^= 1;
+    updateDust(dt);
+    if (brushCd > 0) brushCd -= dt;
+
+    ramaGroup.position.set(ramaPos.x, 0, ramaPos.z);
+    {
+      // he faces where the bow points, and turns to it rather than snapping
+      // poseArcher puts the bow hand at model-space (-0.56, 0.30), so the shot axis is not
+      // the body's forward: turn him by the difference between that axis and the aim.
+      const face = Math.atan2(-aimDirX(), -aimDirZ());
+      let dy = face - ramaGroup.rotation.y;
+      while (dy > Math.PI) dy -= Math.PI * 2;
+      while (dy < -Math.PI) dy += Math.PI * 2;
+      ramaGroup.rotation.y += dy * Math.min(1, 11 * dt);
+    }
+    if (AUD.started && AUD.creakGain) {
+      const drawOn = ramaDrawAnim > 0 ? Math.min(1, 1 - ramaDrawAnim / 0.22) : 0.08;
+      AUD.creakGain.gain.setTargetAtTime(0.0001 + 0.030 * drawOn * drawOn, AUD.ctx.currentTime, 0.05);
+    }
+    if (ramaModel && ramaModel.visible) {
+      ramaModel.position.set(ramaPos.x, 0, ramaPos.z);
+      ramaModel.rotation.y = ramaGroup.rotation.y;
+      const pd = proofDraw !== null ? proofDraw : (ramaDrawAnim > 0 ? Math.min(1, Math.max(0.05, 1 - ramaDrawAnim / 0.35)) : 0.05);
+      heroClock = pd * 1.35;
+      ramaIdleT += dt;
+      driveRama(dt, isMoving, pd, ramaSpeed01);
+      if (ramaFill) ramaFill.position.set(ramaPos.x + aimDirX() * 1.15, 1.45, ramaPos.z + aimDirZ() * 1.15);
+    }
+
+    // Third-person camera: behind Rama along the aim yaw, over the shoulder, above ground
+    const followT = 1 - Math.exp(-10 * dt);
+    const camDist = 4.95;                       // whole body, about a third of frame height
+    const camSide = 0.58;                       // off his right shoulder, not dead centre
+    const rightX = -aimDirZ(), rightZ = aimDirX();
+    camDesired.set(
+      ramaPos.x + Math.sin(camYaw) * camDist + rightX * camSide,
+      2.02 + camPitch * 2.2,
+      ramaPos.z + Math.cos(camYaw) * camDist + rightZ * camSide
+    );
+    if (camDesired.y < 0.62) camDesired.y = 0.62;
+    // Nothing may sit between the camera and Rama. A rakshasa or a trunk in the way pulls
+    // the camera in toward him, and it never comes closer than his shoulder.
+    const pivotY = 1.34;
+    let pulledIn = false;
+    {
+      const dx = camDesired.x - ramaPos.x, dy = camDesired.y - pivotY, dz = camDesired.z - ramaPos.z;
+      const len = Math.hypot(dx, dy, dz) || 1;
+      const ux = dx / len, uy = dy / len, uz = dz / len;
+      let allowed = len;
+      if (allowed < len - 0.01) {
+        pulledIn = true;
+        camDesired.set(ramaPos.x + ux * allowed, Math.max(0.75, pivotY + uy * allowed), ramaPos.z + uz * allowed);
+      }
+      // the brush wall is opaque, so the camera stays inside the clearing too
+      const camRLimit = 13.0;
+      const camR = Math.hypot(camDesired.x, camDesired.z);
+      if (camR > camRLimit) {
+        const k = camRLimit / camR;
+        camDesired.x *= k; camDesired.z *= k;
+        pulledIn = true;
+      }
+    }
+    camera.position.lerp(camDesired, pulledIn ? 1 - Math.exp(-30 * dt) : followT);
+    ramaTorch.position.set(ramaPos.x - 2.2, 4.4, ramaPos.z + 2.8);
+    tmpVecA.set(
+      ramaPos.x + aimDirX() * 0.75 + rightX * 0.34,
+      0.98 + camPitch * 0.9,
+      ramaPos.z + aimDirZ() * 0.75 + rightZ * 0.34
+    );
+    camTarget.lerp(tmpVecA, followT);
+    camera.lookAt(camTarget);
+
+    // Arrows are the player's now: hold to draw, release to loose (see loosedArrow).
+
+    // Update AGNI cooldown & expanding ring
+    if (astraCooldown > 0) {
+      astraCooldown = Math.max(0, astraCooldown - dt);
+      updateAgniUi();
+    }
+    if (agniActive) {
+      agniTimer += dt;
+      const p = Math.min(1, agniTimer / AGNI_DURATION);
+      const rad = 0.5 + (AGNI_RADIUS - 0.5) * p;
+      agniRingMesh.scale.setScalar(rad);
+      agniGlowMesh.scale.setScalar(rad);
+      const fade = 1 - p * p;
+      agniRingMat.opacity = 0.85 * fade;
+      agniGlowMat.opacity = 0.95 * fade;
+      agniLight.intensity = 5.5 * fade;
+
+      const killRadSq = (rad + 0.55) * (rad + 0.55);
+      for (let i = 0; i < enemyPool.length; i++) {
+        const e = enemyPool[i];
+        if (!e.active || e.dying) continue;
+        const dx = e.x - agniOriginX;
+        const dz = e.z - agniOriginZ;
+        if (dx * dx + dz * dz <= killRadSq) {
+          killEnemy(e);
+        }
+      }
+
+      if (agniTimer >= AGNI_DURATION) {
+        agniActive = false;
+        agniRingMesh.visible = false;
+        agniGlowMesh.visible = false;
+        agniLight.intensity = 0;
+      }
+    }
+
+    // Update pooled arrows (continuous segment collision)
+    for (let i = 0; i < arrowPool.length; i++) {
+      const a = arrowPool[i];
+      if (!a.active) continue;
+      const prevX = a.x;
+      const prevZ = a.z;
+      a.x += a.vx * dt;
+      a.z += a.vz * dt;
+      a.life -= dt;
+      a.mesh.position.set(a.x, a.y, a.z);
+
+      let hit = false;
+      const segDx = a.x - prevX;
+      const segDz = a.z - prevZ;
+      const segLenSq = segDx * segDx + segDz * segDz || 1e-6;
+
+      for (let j = 0; j < enemyPool.length; j++) {
+        const e = enemyPool[j];
+        if (!e.active || e.dying) continue;
+        const t = Math.max(0, Math.min(1, ((e.x - prevX) * segDx + (e.z - prevZ) * segDz) / segLenSq));
+        const cx = prevX + segDx * t;
+        const cz = prevZ + segDz * t;
+        const dSq = (e.x - cx) * (e.x - cx) + (e.z - cz) * (e.z - cz);
+        if (dSq <= ARROW_HIT_RADIUS * ARROW_HIT_RADIUS) {
+          killEnemy(e);
+          hit = true;
+          break;
+        }
+      }
+
+      if (hit || a.life <= 0) {
+        a.active = false;
+        a.mesh.visible = false;
+      }
+    }
+
+    // Update rakshasas
+    for (let i = 0; i < enemyPool.length; i++) {
+      const e = enemyPool[i];
+      if (!e.active) continue;
+
+      e.root.userData.t = (e.root.userData.t || 0) + dt;
+      if (e.dying) {
+        e.deathTimer -= dt;
+        const p = 1 - Math.max(0, e.deathTimer / DEATH_FADE_DURATION);
+        const fall = Math.min(1, p * 1.65);
+        e.bodyPivot.rotation.x = fall * (Math.PI * 0.48);
+        e.bodyPivot.rotation.z = e.toppleDir * fall * 0.25;
+        e.bodyPivot.position.y = -fall * 0.14;
+        const op = Math.max(0, 1 - p);
+        if (e.mat) e.mat.opacity = op;
+        e.fadeMats.shadow.opacity = 0.62 * op;
+        if (e.deathTimer <= 0) {
+          e.active = false;
+          e.dying = false;
+          e.root.visible = false;
+        }
+        continue;
+      }
+
+      const dx = ramaPos.x - e.x;
+      const dz = ramaPos.z - e.z;
+      const dist = Math.hypot(dx, dz) || 0.001;
+      e.root.rotation.y = Math.atan2(-dx, -dz);
+
+      // Nobody stands at the lens. An enemy that walks inside the camera's bubble is held
+      // out at its edge, so the view is never a back and never a ghost beside Rama.
+      const dCam = Math.hypot(e.x - camera.position.x, e.z - camera.position.z);
+      const CAM_BUBBLE = 3.7;
+      if (dCam < CAM_BUBBLE && dCam > 0.001) {
+        const push = CAM_BUBBLE - dCam;
+        e.x += ((e.x - camera.position.x) / dCam) * push;
+        e.z += ((e.z - camera.position.z) / dCam) * push;
+        e.root.position.set(e.x, 0, e.z);
+      }
+
+      if (dist > 1.45) {
+        e.x += (dx / dist) * e.speed * dt;
+        e.z += (dz / dist) * e.speed * dt;
+        e.root.position.set(e.x, 0, e.z);
+        e.walkPhase += dt * (5.4 + e.speed * 0.9);
+        e.speed01 += (1 - e.speed01) * Math.min(1, dt * 5);
+      } else {
+        e.speed01 += (0 - e.speed01) * Math.min(1, dt * 7);
+      }
+
+      // He winds up before he strikes: the mace arm goes up and the eyes flare for half a
+      // second, so a hit is something Rama could have walked out of.
+      e.attackCd -= dt;
+      if (e.windUp > 0) {
+        e.windUp -= dt;
+        const w = 1 - Math.max(0, e.windUp) / RAK_WINDUP;
+        e.wind01 = Math.min(1, w * 1.2);
+        e.root.position.y = Math.sin(Math.min(1, w) * Math.PI) * 0.05;
+        if (e.mat && e.mat.emissive) e.mat.emissive.setHex(w > 0.55 ? 0x2a1a06 : 0x120a02);
+        if (e.windUp <= 0) {
+          e.swingAnim = 0.30;
+          e.wind01 = 0;
+          if (e.mat && e.mat.emissive) e.mat.emissive.setHex(0x000000);
+          if (dist <= RAK_ATTACK_RANGE + 0.35) {
+            hp = Math.max(0, hp - RAK_DAMAGE);
+            updateHpUi();
+            damageFlashTimer = 0.28;
+            if (hp <= 0) {
+              triggerGameOver();
+              return;
+            }
+          }
+        }
+      } else if (dist <= RAK_ATTACK_RANGE && e.attackCd <= 0) {
+        e.attackCd = RAK_ATTACK_INTERVAL;
+        e.windUp = RAK_WINDUP;
+      } else if (e.root.position.y !== 0 && e.swingAnim <= 0) {
+        e.root.position.y = 0;
+      }
+
+      if (e.swingAnim > 0) {
+        e.swingAnim -= dt;
+        e.thrust01 = 1 - Math.max(0, e.swingAnim) / 0.30;
+      } else if (e.thrust01 > 0) {
+        e.thrust01 = Math.max(0, e.thrust01 - dt * 4);
+      }
+
+      // the pose itself, on the bones
+      if (e.rig) {
+        rakPose(e.rig, {
+          phase: e.walkPhase, speed: e.speed01, wind: e.wind01,
+          thrust: e.thrust01, t: e.root.userData.t || 0, seed: i
+        });
+        // only the creatures close enough to read get the cloth solve
+        if (e.kilt && dist < 9 && (i & 1) === (frameParity & 1)) kiltPush(e.kilt);
+      }
+    }
+
+    // Update particles
+    for (let i = 0; i < particlePool.length; i++) {
+      const p = particlePool[i];
+      if (!p.active) continue;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.active = false;
+        p.mesh.visible = false;
+        continue;
+      }
+      p.vy -= 9.5 * dt;
+      p.x += p.vx * dt;
+      p.y = Math.max(0.04, p.y + p.vy * dt);
+      p.z += p.vz * dt;
+      const frac = p.life / p.maxLife;
+      p.mesh.position.set(p.x, p.y, p.z);
+      p.mesh.scale.setScalar(p.baseScale * frac);
+      p.mesh.rotation.x += dt * 4;
+      p.mesh.rotation.y += dt * 5;
+    }
+
+    // Next wave progression
+    if (aliveCount === 0 && pendingWaveSpawns === 0) {
+      nextWaveDelay += dt;
+      if (nextWaveDelay >= 0.75) {
+        nextWaveDelay = 0;
+        startNextWave();
+      }
+    } else if (pendingWaveSpawns > 0 && aliveCount < MAX_ALIVE_ENEMIES) {
+      flushPendingSpawns();
+    }
+  }
+
+  // Every GLB goes through one loader with the meshopt decoder registered, because the
+  // shipped models are meshopt-compressed (that is what took them from 16 MB to under 600 KB).
+  function riggedLoader() {
+    const l = new GLTFLoader();
+    l.setMeshoptDecoder(MeshoptDecoder);
+    return l;
+  }
+  function loadGLB(url) {
+    return new Promise((resolve, reject) => {
+      riggedLoader().load(url, (g) => resolve(g), undefined, (e) => reject(e));
+    });
+  }
+
+  // Asset loader with progress bar + safe fallback
+  function loadAssetImage(url) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve({ ok: true, img });
+      img.onerror = () => resolve({ ok: false, img: null });
+      img.src = url;
+    });
+  }
+
+  // Aim a bone at a world point by rotating it, independent of its local axis convention.
+  function aimBone(bone, targetWorld) {
+    if (!bone) return;
+    const child = bone.children.find((c) => c.isBone);
+    if (!child) return;
+    bone.updateWorldMatrix(true, false);
+    const bp = new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld);
+    const cp = new THREE.Vector3().setFromMatrixPosition(child.matrixWorld);
+    const cur = cp.sub(bp).normalize();
+    const want = targetWorld.clone().sub(bp).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(cur, want);
+    const parentQ = new THREE.Quaternion();
+    bone.parent.getWorldQuaternion(parentQ);
+    const inv = parentQ.clone().invert();
+    bone.quaternion.premultiply(inv.multiply(q).multiply(parentQ));
+    bone.updateWorldMatrix(false, true);
+  }
+
+  let drawPhase = 0.0;
+  let heroClock = 0;
+
+  // Two-bone IK: place the hand at a target and the elbow on a pole, then aim the bones.
+  function ikArm(upper, lower, hand, targetWorld, poleWorld) {
+    if (!upper || !lower || !hand) return;
+    upper.updateWorldMatrix(true, false);
+    const S = new THREE.Vector3().setFromMatrixPosition(upper.matrixWorld);
+    const E = new THREE.Vector3().setFromMatrixPosition(lower.matrixWorld);
+    const H = new THREE.Vector3().setFromMatrixPosition(hand.matrixWorld);
+    const L1 = S.distanceTo(E), L2 = E.distanceTo(H);
+    const toT = targetWorld.clone().sub(S);
+    let d = toT.length();
+    d = Math.min(Math.max(d, Math.abs(L1 - L2) + 1e-3), L1 + L2 - 1e-3);
+    const dir = toT.normalize();
+    const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+    const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+    const base = S.clone().add(dir.clone().multiplyScalar(a));
+    const pole = poleWorld.clone().sub(S);
+    const perp = pole.sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
+    const elbow = base.add(perp.multiplyScalar(h));
+    aimBone(upper, elbow);
+    aimBone(lower, targetWorld);
+  }
+
+  function poseArcher(draw) {
+    const d = (draw === undefined) ? drawPhase : draw;
+    if (!ramaModel || !ramaBones) return;
+    // release / recoil timing inside the 3.2 s cycle: draw 0-1.4, hold to 1.85,
+    // release 1.85-1.97 (string snaps), recoil to 2.6, reset by 3.2
+    const cyc = (heroClock || 0) % 3.2;
+    const rel = cyc > 1.85 ? Math.min(1, (cyc - 1.85) / 0.10) : 0;
+    const kick = (cyc > 1.85 && cyc < 2.7) ? Math.sin(Math.PI * (cyc - 1.85) / 0.85) : 0;
+    ramaModel.updateMatrixWorld(true);
+    const b = ramaBones;
+    const W = (x, y, z) => ramaModel.localToWorld(new THREE.Vector3(x, y, z));
+    // torso turns into the shot (absolute, from the captured rest pose)
+    if (b.spine_02) { b.spine_02.quaternion.copy(b.spine_02.userData.rest); b.spine_02.rotateY(0.10 + 0.05 * d - 0.07 * kick); }
+    if (b.spine_03) { b.spine_03.quaternion.copy(b.spine_03.userData.rest); b.spine_03.rotateY(0.12 + 0.06 * d - 0.05 * kick); b.spine_03.rotateX(-0.05 * kick); }
+    // bow arm out to the left, straight
+    // bow arm: hand out to the target, elbow low and back
+    ikArm(b.upperarm_r, b.lowerarm_r, b.hand_r, W(-0.56, 1.40 + 0.055 * kick, 0.30 - 0.03 * kick), W(-0.34, 1.02, -0.24));
+    // drawing arm: hand comes back to the jaw as the draw comes on, elbow out and high
+    // at full draw the hand is at the jaw; on release it springs back past the shoulder and opens
+    let dx = -0.52 + 0.60 * d, dy = 1.30 + 0.30 * d, dz = 0.34 - 0.30 * d;
+    if (rel > 0) {
+      const back = Math.min(1, (cyc - 1.85) / 0.28);
+      const ease = 1 - Math.pow(1 - back, 3);
+      dx = dx + (-0.06 - dx) * ease;
+      dy = dy + (1.30 - dy) * ease;
+      dz = dz + (0.26 - dz) * ease;
+    }
+    ikArm(b.upperarm_l, b.lowerarm_l, b.hand_l, W(dx, dy, dz), W(0.60, 1.34 - 0.18 * kick, -0.30));
+    ramaModel.updateMatrixWorld(true);
+    // head turns down the shot, and he breathes
+    if (b.head) { b.head.quaternion.copy(b.head.userData.rest); b.head.rotateY(0.55); }
+    if (b.neck_01) { b.neck_01.quaternion.copy(b.neck_01.userData.rest); b.neck_01.rotateY(0.22); }
+    const breath = Math.sin((heroClock || 0) * 1.7) * 0.006;
+    if (b.spine_02) { b.spine_02.quaternion.copy(b.spine_02.userData.rest); b.spine_02.rotateY(0.10 + 0.05 * d); b.spine_02.rotateX(breath); }
+    // the bow sits in the bow hand, limbs vertical, arrow along the shot
+    if (heroRig && b.hand_r) {
+      const hp = new THREE.Vector3().setFromMatrixPosition(b.hand_r.matrixWorld);
+      ramaModel.worldToLocal(hp);
+      heroRig.position.copy(hp).add(new THREE.Vector3(0, 0.02, 0.02));
+      heroRig.rotation.set(0, Math.PI / 2, 0);
+    }
+    // the string follows the drawing hand, and the arrow slides back with it
+    if (heroRig && heroRig.userData.stringLine && b.hand_l) {
+      const hp = new THREE.Vector3().setFromMatrixPosition(b.hand_l.matrixWorld);
+      heroRig.worldToLocal(hp);
+      const nock = new THREE.Vector3(hp.x * 0.35, hp.y * 0.35, Math.min(0.52, Math.max(0.05, hp.z + 0.30)));
+      if (rel > 0) {
+        // the string snaps forward past its rest line and settles
+        const snap = rel < 1 ? rel : 1;
+        const over = Math.sin(Math.PI * Math.min(1, (cyc - 1.85) / 0.30));
+        nock.lerp(new THREE.Vector3(0, 0, 0.02), snap);
+        nock.z -= 0.10 * over;
+      }
+      const pts = [];
+      for (let i = 0; i <= 12; i++) {
+        const t = i / 12;
+        pts.push(new THREE.Vector3(0, 0.62 - 1.24 * t, 0).lerp(nock, Math.sin(Math.PI * t)));
+      }
+      heroRig.userData.stringLine.geometry.dispose();
+      heroRig.userData.stringLine.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+      if (heroRig.userData.arrow) {
+        const a = heroRig.userData.arrow;
+        const flight = Math.max(0, cyc - 1.85);
+        a.visible = flight < 0.55;
+        a.position.z = 0.20 + 0.16 * d + (flight > 0 ? 14.0 * flight * flight : 0);
+      }
+    }
+  }
+
+  // Life between shots, driven from the skeleton: breath in the chest and shoulders,
+  // a slow weight shift through the hips, the bow hand relaxing, wind in the cloth.
+  let ramaIdleT = 0;
+
+  function useRamaModel() {
+    if (!ramaModel) return false;
+    if (ramaGroup) ramaGroup.visible = false;
+    ramaModel.visible = true;
+    if (!ramaModel.userData.cel) {
+      // The compressed GLBs keep the source vertex, index and UV structure: no weld, no
+      // simplify, so his own maps land where the rig agent left them. Only the light is
+      // touched, because the night key alone leaves him a silhouette.
+      // a cool fill of his own, so the warm key and the torch do not turn him into a statue
+      ramaFill = new THREE.PointLight(0xfff0dc, 2.6, 5.5, 1.5);
+      scene.add(ramaFill);
+      ramaModel.userData.cel = true;
+    }
+    if (!ramaModel.userData.bow && heroRig) {
+      ramaModel.add(heroRig);
+      heroRig.scale.setScalar(0.8);
+      heroRig.visible = true;
+      ramaModel.userData.bow = true;
+    }
+    return true;
+  }
+
+  // kept so the older call sites (hero tableau, capture stills) still pose him
+  function poseArcher(draw) {
+    if (!ramaRig) return;
+    ramaPose(ramaRig, { phase: ramaPhase, speed: 0, aim: 1, draw: (draw === undefined ? 0.7 : draw), t: ramaIdleT });
+    placeBow(draw === undefined ? 0.7 : draw);
+    if (ramaKilt) kiltPush(ramaKilt);
+  }
+  function ramaIdle() {}
+
+  // The maps are cut from the rakshasa sheet and already carry its hide and its iron, so the
+  // albedo stays neutral and the map supplies the colour. If a map is missing the material
+  // falls back to that sheet's own hex rather than to white.
+  const RAK_TONE = { skin: 0x6a3428, armor: 0x3c3730, horn: 0x7d7259 };
+  function paintRakshasaTextures() {
+    const seen = new Set();
+    const paint = (m, tex, gain, fallback) => {
+      if (!m || seen.has(m.uuid)) return;
+      seen.add(m.uuid);
+      if (tex) { m.color.setRGB(1, 1, 1); triplanarMat(m, tex, null, null, 9.5, gain); }
+      else if (m.color) m.color.setHex(fallback);
+    };
+    for (const e of enemyPool) setEnemyMaterials(e, false);
+  }
+
+  function loadRamaModel() {
+    return loadGLB('./assets/char/rama-rig.glb').then((gltf) => {
+      ramaRig = new Rig(gltf.scene, { height: 1.86 });
+      ramaModel = ramaRig.holder;
+      ramaModel.visible = false;
+      scene.add(ramaModel);
+      ramaBones = ramaRig.bones;
+      ramaKilt = prepareKilt(ramaRig);
+      api._clothVerts = hangCloth(ramaRig);
+      ramaPose(ramaRig, { phase: 0, speed: 0, aim: 1, draw: 0.7, t: 0 });
+      if (mode === 'hero' || mode === 'playing') useRamaModel();
+      return ramaModel;
+    }).catch(() => null);
+  }
+
+  // One pose call for Rama each frame: locomotion under the bow, breath on top, then the
+  // kilt pushed off the thigh that has swung into it.
+  let ramaPhase = 0;
+  function driveRama(dt, moving, draw, speed01) {
+    if (!ramaRig) return;
+    const aimW = Math.min(1, Math.max(0, draw > 0.01 ? 1 : 0));
+    ramaPhase += dt * (6.0 + 5.0 * (speed01 || 0)) * (moving ? 1 : 0);
+    ramaRig.holder.position.copy(ramaModel.position);
+    ramaPose(ramaRig, {
+      phase: ramaPhase,
+      speed: moving ? Math.max(0.35, speed01 || 0.35) : 0,
+      aim: aimW,
+      draw: Math.min(1, Math.max(0, draw)),
+      aimX: aimDirX(), aimZ: aimDirZ(),
+      t: ramaIdleT
+    });
+    placeBow(draw);
+    if (ramaKilt) kiltPush(ramaKilt);
+  }
+
+  // The bow rides in the bow hand: it is placed from the hand bone every frame, so it
+  // follows the arm through the draw and the release.
+  function placeBow(draw) {
+    if (!heroRig || !ramaRig || !ramaModel) return;
+    const hand = ramaRig.b.LeftHand || ramaRig.b.RightHand;
+    if (!hand) return;
+    hand.updateWorldMatrix(true, false);
+    const hp = new THREE.Vector3().setFromMatrixPosition(hand.matrixWorld);
+    // orientation is built from the shot direction, not from a constant: the bow's own +Z is
+    // the arrow's line and its +Y stays up, so it reads as a bow from any facing
+    const aim = new THREE.Vector3(aimDirX(), 0, aimDirZ()).normalize();
+    const up = new THREE.Vector3(0, 1, 0);
+    const zx = aim.clone();
+    const xx = new THREE.Vector3().crossVectors(up, zx).normalize();
+    const yy = new THREE.Vector3().crossVectors(zx, xx).normalize();
+    const m = new THREE.Matrix4().makeBasis(xx, yy, zx);
+    const qWorld = new THREE.Quaternion().setFromRotationMatrix(m);
+    // a slight cant, the way a bow is actually held
+    qWorld.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.22));
+    ramaModel.worldToLocal(hp);
+    heroRig.position.copy(hp);
+    const holderQ = new THREE.Quaternion();
+    ramaModel.getWorldQuaternion(holderQ);
+    heroRig.quaternion.copy(holderQ.invert().multiply(qWorld));
+    const sl = heroRig.userData.stringLine;
+    const dh = ramaRig.b.RightHand;
+    let dpLocal = null;
+    if (sl && dh) {
+      dh.updateWorldMatrix(true, false);
+      const dp = new THREE.Vector3().setFromMatrixPosition(dh.matrixWorld);
+      heroRig.worldToLocal(dp);
+      dpLocal = dp.clone();
+      // the nock is the draw hand itself, clamped into the bow's own space, so the string
+      // ends where the fingers are and the arrow's tail meets it there
+      const nock = new THREE.Vector3(0, Math.min(0.34, Math.max(-0.34, dp.y)), Math.min(0.06, Math.max(-0.80, dp.z)));
+      const pts = [];
+      for (let i = 0; i <= 10; i++) {
+        const t = i / 10;
+        pts.push(new THREE.Vector3(0, 0.62 - 1.24 * t, 0).lerp(nock, Math.sin(Math.PI * t)));
+      }
+      sl.geometry.dispose();
+      sl.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+    }
+    // the arrow rides the string: its tail sits at the nock, its shaft on the shelf just
+    // above the grip, so the fingers close on the nock instead of the shaft crossing them
+    const ar = heroRig.userData.arrow;
+    if (ar && dpLocal) {
+      ar.visible = draw > 0.05;
+      ar.position.set(0.012, Math.min(0.34, Math.max(-0.34, dpLocal.y)) + 0.018, Math.min(0.06, Math.max(-0.80, dpLocal.z)) - 0.30);
+    }
+  }
+
+  async function boot() {
+    try {
+      // both rigged characters land before the scene is built: the rakshasa pool is cloned
+      // from the template, so it has to exist first
+      const [ramaG, rakG] = await Promise.all([
+        loadGLB('./assets/char/rama-rig.glb').catch(() => null),
+        loadGLB('./assets/char/rak-rig.glb').catch(() => null)
+      ]);
+      if (ramaG) {
+        ramaRig = new Rig(ramaG.scene, { height: 1.86 });
+        ramaModel = ramaRig.holder;
+        ramaModel.visible = false;
+        ramaBones = ramaRig.bones;
+        ramaKilt = prepareKilt(ramaRig);
+        api._clothVerts = hangCloth(ramaRig);
+      }
+      if (rakG) rakTemplate = rakG.scene;
+      initScene();
+
+      let loaded = 0;
+      loadFill.style.width = '18%';
+
+      const pForest = loadAssetImage(FOREST_URL).then((res) => {
+        loaded++;
+        loadFill.style.width = (loaded === 1 ? '62%' : '100%');
+        return res;
+      });
+      const pBattle = loadAssetImage(BATTLEFIELD_URL).then((res) => {
+        loaded++;
+        loadFill.style.width = (loaded === 1 ? '62%' : '100%');
+        return res;
+      });
+
+      // the character sheets are cut into textures before the models come in
+      await loadCharTextures();
+      const [forestRes, battleRes] = await Promise.all([pForest, pBattle]);
+
+      if (forestRes.ok) {
+        const forestTex = new THREE.Texture(forestRes.img);
+        forestTex.colorSpace = THREE.SRGBColorSpace;
+        forestTex.wrapS = THREE.RepeatWrapping;
+        forestTex.wrapT = THREE.ClampToEdgeWrapping;
+        forestTex.repeat.set(-2, 1);
+        forestTex.offset.set(1, 0);
+        forestTex.needsUpdate = true;
+        backdropMat.map = forestTex;
+        backdropMat.needsUpdate = true;
+      } else {
+        backdropMat.map = createFallbackForestTexture();
+        backdropMat.needsUpdate = true;
+      }
+
+      if (battleRes.ok) {
+        titleBg.src = BATTLEFIELD_URL;
+        // Work the battlefield sheet into the ground material: the dirt, ash, splintered
+        // wood and torn cloth of the sheet become the tonal ground of the field itself.
+        if (groundTexRef && groundTexRef.image) {
+          const gcv = groundTexRef.image;
+          const gctx = gcv.getContext('2d');
+          try {
+            const w = gcv.width;
+            // Mask the sheet into the middle of the tile so the tile edges stay seamless.
+            const tmp = document.createElement('canvas');
+            tmp.width = w; tmp.height = w;
+            const tctx = tmp.getContext('2d');
+            tctx.filter = 'blur(6px)';
+            tctx.drawImage(battleRes.img, 500, 620, 1600, 780, 0, 0, w, w);
+            tctx.filter = 'none';
+            tctx.globalCompositeOperation = 'destination-in';
+            const grad = tctx.createRadialGradient(w / 2, w / 2, w * 0.06, w / 2, w / 2, w * 0.46);
+            grad.addColorStop(0, 'rgba(0,0,0,1)');
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            tctx.fillStyle = grad;
+            tctx.fillRect(0, 0, w, w);
+            gctx.save();
+            gctx.globalAlpha = 0.42;
+            gctx.globalCompositeOperation = 'overlay';
+            gctx.drawImage(tmp, 0, 0);
+            gctx.restore();
+            groundTexRef.needsUpdate = true;
+          } catch (e) { /* the procedural ground stands on its own */ }
+        }
+      } else {
+        titleBg.style.display = 'none';
+      }
+
+      loadFill.style.width = '100%';
+      mode = 'title';
+      loadingScreen.classList.add('hidden');
+      titleScreen.classList.remove('hidden');
+
+      requestAnimationFrame(animate);
+    } catch (err) {
+      showError(err);
+    }
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
