@@ -33,3 +33,21 @@ UpLeg segment, times 1.05. Measured 0.078 on both characters. Push moves 65% of 
 rak: 1154 verts moved on a bent-knee stride. rama: 8499, and rama's kilt still reads stiff because its
 cloth sits at a median 0.069 from the thigh axis at rest, i.e. inside the thigh surface already.
 Not yet in the game renderer - only in the preview harness.
+
+## Kilt push, final shape (31 Dec 11:00)
+- Proportional: displacement = min(R - dist, 0.04) along the capsule normal. Capped so no vertex flies.
+- Only fires when restD > R*1.02, i.e. the leg swung into cloth that hung outside it.
+- Capsules: both thighs plus both shins (shin capsules add nothing on rama, see below).
+- Kilt weights thinned to 25% max on the UpLeg (was 55%).
+- rak: 1154 verts move, kilt rides over the raised thigh. rama: 554 move, barrel gone, shin still crosses the hem.
+- Why rama still loses: his kilt is modelled inside the legs at rest (cloth median 0.069 from the thigh
+  axis, thigh surface 0.078), so "leg crossed into cloth" can only fire for the minority outside it.
+
+## Rama reads flat
+Not the harness. Materials are identical in both files (base colour + metallic-roughness, factors 1, no
+normal map). Rama's base colour averages 63 luminance vs the rakshasa's 50, p90 123 vs 94, sd 23 vs 16,
+no white padding in the atlas. Key/fill/rim at 65% barely changes it. Thin arms are the mesh.
+
+## Builds
+- rak-rigged.glb = rak-rigged7.glb (plates, kilt 0.25, spear rigid)
+- rama-rigged.glb = rama-rigged6.glb (same passes)

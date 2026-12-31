@@ -149,7 +149,7 @@ if(process.env.DBG){
       let dom=0,dw=-1; for(let b=0;b<nb;b++){if(wgt[v*nb+b]>dw){dw=wgt[v*nb+b];dom=b;}}
       if(!['Hips','Spine','Spine1'].includes(bones[dom].name)) continue;
       const t=Math.min(1,Math.max(0,(hipLine+0.06-y)/0.30));
-      const f=0.55*t*t;
+      const f=0.25*t*t;
       const side = dL<dR ? lu : ru;
       for(let b=0;b<nb;b++) wgt[v*nb+b]=0;
       wgt[v*nb+hi]=1-f; wgt[v*nb+side]=f;

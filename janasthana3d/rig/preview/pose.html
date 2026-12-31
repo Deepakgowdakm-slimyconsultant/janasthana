@@ -11,9 +11,10 @@ renderer.setSize(600,900); renderer.outputColorSpace=THREE.SRGBColorSpace; docum
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0xb9b9b9);
 const cam=new THREE.PerspectiveCamera(30,600/900,0.005,100);
 scene.add(new THREE.AmbientLight(0xffffff,1.25));
-const key=new THREE.DirectionalLight(0xfff4e6,2.1); key.position.set(1.6,2.4,2.2); scene.add(key);
-const fill=new THREE.DirectionalLight(0xcfe0ff,0.85); fill.position.set(-2,1.4,1.2); scene.add(fill);
-const rim=new THREE.DirectionalLight(0xffffff,0.6); rim.position.set(0,1.6,-2.5); scene.add(rim);
+const lightScale=parseFloat(new URLSearchParams(location.search).get('light')||'1');
+const key=new THREE.DirectionalLight(0xfff4e6,2.1*lightScale); key.position.set(1.6,2.4,2.2); scene.add(key);
+const fill=new THREE.DirectionalLight(0xcfe0ff,0.85*lightScale); fill.position.set(-2,1.4,1.2); scene.add(fill);
+const rim=new THREE.DirectionalLight(0xffffff,0.6*lightScale); rim.position.set(0,1.6,-2.5); scene.add(rim);
 new GLTFLoader().load(model+'?v='+Date.now(),(g)=>{
   const m=g.scene; scene.add(m); window.__mesh=m;
   const B=(n)=>{const b=m.getObjectByName(n); return b||null;};
@@ -47,7 +48,8 @@ new GLTFLoader().load(model+'?v='+Date.now(),(g)=>{
     const hipI=bi('Hips'); if(hipI<0) return;
     const M=new THREE.Matrix4().multiplyMatrices(sm.skeleton.bones[hipI].matrixWorld, sm.skeleton.boneInverses[hipI]);
     const Minv=M.clone().invert();
-    const caps=[['LeftUpLeg','LeftLeg'],['RightUpLeg','RightLeg']].map(([a,b])=>{
+    const pairs=[['LeftUpLeg','LeftLeg'],['RightUpLeg','RightLeg'],['LeftLeg','LeftFoot'],['RightLeg','RightFoot']];
+    const caps=pairs.map(([a,b])=>{
       const A=sm.skeleton.bones[bi(a)], B=sm.skeleton.bones[bi(b)];
       const p1=new THREE.Vector3().setFromMatrixPosition(A.matrixWorld);
       const p2=new THREE.Vector3().setFromMatrixPosition(B.matrixWorld);
@@ -71,9 +73,9 @@ new GLTFLoader().load(model+'?v='+Date.now(),(g)=>{
     const thighR=radii.length? radii[Math.floor(radii.length*0.9)] : 0.08;
     const R=thighR*1.05; let moved=0;
     // rest capsules from the bind matrices: only push cloth the leg has swung INTO, never cloth that already hung there
-    const restCaps=caps.map((c,i)=>{const m=sm.skeleton.boneInverses[bi(['LeftUpLeg','RightUpLeg'][i])];
+    const restCaps=caps.map((c,i)=>{const m=sm.skeleton.boneInverses[bi(pairs[i][0])];
       const a=new THREE.Vector3(-m.elements[12],-m.elements[13],-m.elements[14]);
-      const m2=sm.skeleton.boneInverses[bi(['LeftLeg','RightLeg'][i])];
+      const m2=sm.skeleton.boneInverses[bi(pairs[i][1])];
       const b2=new THREE.Vector3(-m2.elements[12],-m2.elements[13],-m2.elements[14]);
       return {p1:a,p2:b2};});
     const distTo=(p,c)=>{const sg=new THREE.Vector3().subVectors(c.p2,c.p1); const L=sg.length(); if(L<1e-6) return 9;
@@ -91,7 +93,7 @@ new GLTFLoader().load(model+'?v='+Date.now(),(g)=>{
         const t=Math.max(0,Math.min(1,tmp.subVectors(v,c.p1).dot(seg)/(L*L)));
         const q=c.p1.clone().addScaledVector(seg,t);
         const d=tmp.subVectors(v,q); const dl=d.length();
-        if(dl<R && dl>1e-5){ v.copy(q).addScaledVector(d,0.65*(R-dl)/dl); hit=true; }
+        if(dl<R && dl>1e-5 && restD>R*1.02){ const push=Math.min(R-dl,0.04); v.copy(q).addScaledVector(d,push/dl); hit=true; }
       }
       if(hit){ v.applyMatrix4(Minv); pos.setXYZ(i,v.x,v.y,v.z); moved++; }
     }
